@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowUpRight } from "@/components/icons";
 import {
   calculateMonthlyDoctorSalaries,
   createStaffMember,
@@ -9,14 +10,6 @@ import {
   updateStaffProfile,
 } from "./actions";
 import { DoctorMonthlySalary, Staff } from "@/db";
-
-function ArrowUpRight() {
-  return (
-    <svg className="inline-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 export function StaffClient({
   initialStaff,
@@ -147,7 +140,8 @@ export function StaffClient({
     fd.append("roleType", newRoleType);
     fd.append("specialty", newSpecialty);
     fd.append("supportRole", newSupportRole);
-    fd.append("email", newEmail || `${newName.toLowerCase().replace(/[^a-z]/g, "")}@northline.clinic`);
+    const fallbackSlug = newName.toLowerCase().replace(/[^a-z0-9]/g, "") || "staff";
+    fd.append("email", newEmail.trim() || `${fallbackSlug}@northline.clinic`);
     fd.append("phone", newPhone);
     fd.append("commissionRate", newCommission);
     fd.append("publicTitle", publicTitle);

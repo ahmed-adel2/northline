@@ -156,7 +156,6 @@ export async function updateOpeningHours(openingHours: OpeningHour[]) {
   }
 
   revalidatePath("/settings");
-  revalidatePath("/", "layout");
   revalidatePath("/contact");
   revalidatePath("/", "layout");
   return { ok: true };
@@ -196,7 +195,6 @@ export async function setPublicPricelistAvailability(enabled: boolean) {
   }
 
   revalidatePath("/settings");
-  revalidatePath("/", "layout");
   revalidatePath("/contact");
   revalidatePath("/", "layout");
   return { ok: true, enabled };

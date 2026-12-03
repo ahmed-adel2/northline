@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import { and, eq, gt, lt, ne, notInArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -54,6 +54,7 @@ export async function createAppointment(_: FormState, f: FormData): Promise<Form
   const [row] = await getDb().insert(appointments).values(v).returning();
   await logAudit(s, { action: "create", entity: "appointment", entityId: row.id, after: row });
   revalidatePath("/calendar");
+  revalidatePath("/contact");
   redirect(`/calendar?d=${v.apptDate}`);
 }
 
@@ -69,6 +70,7 @@ export async function updateAppointment(id: string, _: FormState, f: FormData): 
     .where(eq(appointments.id, id)).returning();
   await logAudit(s, { action: before.apptDate !== v.apptDate || before.startTime.slice(0, 5) !== v.startTime ? "reschedule" : "update", entity: "appointment", entityId: id, before, after });
   revalidatePath("/calendar");
+  revalidatePath("/contact");
   redirect(`/calendar?d=${v.apptDate}`);
 }
 
@@ -81,5 +83,8 @@ export async function setAppointmentStatus(id: string, status: string) {
   await db.update(appointments).set({ status: status as Status, updatedAt: new Date() }).where(eq(appointments.id, id));
   await logAudit(s, { action: `status:${status}`, entity: "appointment", entityId: id, before: { status: before.status }, after: { status } });
   revalidatePath("/calendar");
+  revalidatePath("/contact");
   revalidatePath("/dashboard");
 }
+
+

@@ -15,7 +15,6 @@ export default async function PublicLayout({ children }: { children: React.React
       <main id="main-content" className="public-main">{children}</main>
       <SiteFooter
         showPricelist={settings.publicPricelist}
-        openingHours={settings.openingHours}
         clinicName={settings.clinicName}
         address={settings.address}
         phone={settings.phone}

@@ -1,17 +1,10 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { formatCurrency, formatDate } from "@/lib/demo-data";
+import { formatCurrency, fmtDate as formatDate } from "@/lib/format";
+import { ArrowUpRight } from "@/components/icons";
 import { createInsuranceClaim, approveInsuranceClaim, updateInsuranceClaim } from "./actions";
 import { InsuranceClaim } from "@/db";
-
-function ArrowUpRight() {
-  return (
-    <svg className="inline-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 const CLAIM_FILTERS = ["All", "submitted", "approved", "partial", "rejected", "draft"];
 

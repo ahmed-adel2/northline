@@ -1,25 +1,9 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb, patientArrivals, patients } from "@/db";
 import { requirePerm } from "@/lib/auth";
-import { patientCode } from "@/lib/format";
+import { clinicDateKey, csvCell, patientCode } from "@/lib/format";
 
 const TIME_ZONE = "Africa/Cairo";
-
-function csvCell(value: string | number | null) {
-  const text = String(value ?? "");
-  const safeText = /^[\t\r ]*[=+\-@]/.test(text) ? `'${text}` : text;
-  return `"${safeText.replaceAll('"', '""')}"`;
-}
-
-function dateParts(date: Date) {
-  const parts = new Intl.DateTimeFormat("en", {
-    timeZone: TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  return Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-}
 
 export async function GET() {
   await requirePerm("reports:export");
@@ -51,8 +35,7 @@ export async function GET() {
     "Linked patient ID",
   ];
   const rows = arrivals.map((arrival) => {
-    const parts = dateParts(arrival.arrivedAt);
-    const date = `${parts.year}-${parts.month}-${parts.day}`;
+    const date = clinicDateKey(arrival.arrivedAt, TIME_ZONE);
     const time = new Intl.DateTimeFormat("en-GB", {
       timeZone: TIME_ZONE,
       hour: "2-digit",

@@ -75,7 +75,6 @@ const cases: CaseComparison[] = [
 export default function Cases() {
   return (
     <>
-      <div className="demo-banner animate-fade-in-down"><span className="demo-dot" aria-hidden="true" />Demo clinic · Clinic details, prices, and patient stories are fictional</div>
       <section className="page-hero" aria-labelledby="page-title">
         <div className="page-hero-copy">
           <p className="hero-location"><span aria-hidden="true" /> Treated cases</p>

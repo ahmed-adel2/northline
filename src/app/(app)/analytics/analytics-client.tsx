@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { AnalyticsData, AnalyticsRange } from "@/lib/analytics";
-import { formatCurrency } from "@/lib/demo-data";
+import { formatCurrency } from "@/lib/format";
 import { ExportAnalyticsButton } from "@/components/internal/export-analytics-button";
 
 const RANGE_OPTIONS: Array<{ value: AnalyticsRange; label: string }> = [

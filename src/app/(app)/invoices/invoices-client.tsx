@@ -2,17 +2,10 @@
 
 import { useState, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { formatCurrency, formatDate } from "@/lib/demo-data";
+import { downloadCsv, formatCurrency, fmtDate as formatDate } from "@/lib/format";
+import { ArrowUpRight } from "@/components/icons";
 import { createInvoice, recordInvoicePayment, logReportExport, updateInvoice } from "./actions";
 import { Invoice } from "@/db";
-
-function ArrowUpRight() {
-  return (
-    <svg className="inline-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 const STATUS_FILTERS = ["All", "issued", "paid", "partial", "overdue", "draft"];
 
@@ -99,10 +92,10 @@ export function InvoicesClient({
     ];
     const rows = filteredInvoices.map((inv) => [
       inv.invoiceNo,
-      `"${inv.patientName}"`,
+      inv.patientName,
       inv.issueDate,
       inv.dueDate,
-      `"${inv.insurance || ""}"`,
+      inv.insurance || "",
       inv.subtotal,
       inv.tax,
       inv.total,
@@ -110,19 +103,11 @@ export function InvoicesClient({
       inv.balance,
       inv.status,
     ]);
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute(
-      "download",
-      `Northline-Invoices-${new Date().toISOString().slice(0, 10)}.csv`
+    downloadCsv(
+      `Northline-Invoices-${new Date().toISOString().slice(0, 10)}.csv`,
+      headers,
+      rows,
     );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   // Create new invoice in DB

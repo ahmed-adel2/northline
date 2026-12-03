@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { clinicDateKey } from "@/lib/format";
 import { generateQrMatrix, qrSvgPath } from "@/lib/qr";
 import { addArrivalAsPatient } from "./actions";
 
@@ -19,21 +20,10 @@ export type ArrivalItem = {
 
 const ARRIVAL_TIME_ZONE = "Africa/Cairo";
 
-function arrivalDateKey(date: Date) {
-  const parts = new Intl.DateTimeFormat("en", {
-    timeZone: ARRIVAL_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
 function groupArrivalsByDate(arrivals: ArrivalItem[]) {
   const groups = new Map<string, ArrivalItem[]>();
   for (const arrival of arrivals) {
-    const key = arrivalDateKey(new Date(arrival.arrivedAtIso));
+    const key = clinicDateKey(new Date(arrival.arrivedAtIso), ARRIVAL_TIME_ZONE);
     groups.set(key, [...(groups.get(key) ?? []), arrival]);
   }
 
@@ -99,14 +89,23 @@ export function QrClient({
   const [copied, setCopied] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const checkinUrl = `${origin}/checkin`;
   const arrivalGroups = useMemo(() => groupArrivalsByDate(arrivals), [arrivals]);
 
   const handleCopyLink = () => {
-    navigator.clipboard.writeText(checkinUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    void navigator.clipboard?.writeText(checkinUrl).then(() => {
+      setCopied(true);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2500);
+    }).catch(() => {});
   };
 
   const downloadClinicQR = (filename: string) => {

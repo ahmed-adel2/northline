@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import "@/app/home.css";
 import { PageHeroVisual } from "@/components/public/page-hero-visual";
+import { useScrollEdge } from "@/lib/use-scroll-edge";
 import Link from "next/link";
 
 interface PriceItem {
@@ -168,8 +169,6 @@ const filterTabs = [
 export default function Pricelist() {
   const [activeTab, setActiveTab] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [scrollEdge, setScrollEdge] = useState<"none" | "start" | "end">("end");
-  const priceTableWrapRef = useRef<HTMLDivElement>(null);
 
   const filteredItems = priceItems.filter((item) => {
     const matchesTab = activeTab === "all" || item.categoryId === activeTab;
@@ -181,45 +180,10 @@ export default function Pricelist() {
     return matchesTab && matchesSearch;
   });
 
-  useEffect(() => {
-    const tableWrap = priceTableWrapRef.current;
-    if (!tableWrap) return;
-
-    const updateScrollEdge = () => {
-      const maxScrollLeft = tableWrap.scrollWidth - tableWrap.clientWidth;
-
-      if (maxScrollLeft <= 1) {
-        setScrollEdge("none");
-      } else if (tableWrap.scrollLeft <= 1) {
-        setScrollEdge("end");
-      } else if (maxScrollLeft - tableWrap.scrollLeft <= 1) {
-        setScrollEdge("start");
-      } else {
-        setScrollEdge("none");
-      }
-    };
-
-    updateScrollEdge();
-    tableWrap.addEventListener("scroll", updateScrollEdge, { passive: true });
-
-    const resizeObserver = new ResizeObserver(updateScrollEdge);
-    resizeObserver.observe(tableWrap);
-    const table = tableWrap.querySelector("table");
-    if (table) resizeObserver.observe(table);
-
-    return () => {
-      tableWrap.removeEventListener("scroll", updateScrollEdge);
-      resizeObserver.disconnect();
-    };
-  }, [filteredItems.length]);
+  const { wrapRef: priceTableWrapRef, scrollEdge } = useScrollEdge(filteredItems.length, "end");
 
   return (
     <>
-      <div className="demo-banner animate-fade-in-down">
-        <span className="demo-dot" aria-hidden="true" />
-        Demo clinic · Clinic details, prices, and patient stories are fictional
-      </div>
-
       <section className="page-hero" aria-labelledby="page-title">
         <div className="page-hero-copy">
           <p className="hero-location">
@@ -281,9 +245,6 @@ export default function Pricelist() {
             <p className="section-label">Price List</p>
             <h2 id="pricelist-title">Published clinical fees.</h2>
           </div>
-          <p className="section-description">
-            All prices are stated in Saudi Riyals (SAR). Fictional showcase data illustrating Northline&apos;s commitment to open healthcare costs.
-          </p>
         </div>
 
         {/* Search & Filter Toolbar */}
@@ -426,11 +387,93 @@ export default function Pricelist() {
             <p>Flexible ways to take care of your smile without administrative delays.</p>
           </div>
           <div className="payment-badges-row">
-            <span className="payment-chip">Mada Debit</span>
-            <span className="payment-chip">Visa / MasterCard</span>
-            <span className="payment-chip">Apple Pay</span>
-            <span className="payment-chip">Direct Insurance Reimbursement Invoicing</span>
-            <span className="payment-chip">0% 4-Month Split Options</span>
+            <span className="payment-chip">
+              <svg width="28" height="20" viewBox="0 0 24 16" fill="none" aria-hidden="true">
+                <rect x="0.5" y="0.5" width="23" height="15" rx="2.5" fill="#0F766E" stroke="#0D9488" />
+                <rect x="0.5" y="3.5" width="23" height="3" fill="#134E4A" />
+                <rect x="3" y="9" width="5" height="3.5" rx="0.75" fill="#FBBF24" />
+                <rect x="14" y="10" width="6" height="1.5" rx="0.75" fill="#CCFBF1" />
+              </svg>
+              Debit Card
+            </span>
+            <span className="payment-chip">
+              <svg width="56" height="20" viewBox="0 0 56 18" fill="none" aria-hidden="true">
+                <path
+                  d="M20.6 13.5H17.9L19.6 4.5H22.3L20.6 13.5ZM15.5 4.5L13.0 10.7L12.7 9.2L11.8 5.3C11.6 4.7 11.1 4.5 10.5 4.5H6.1L6.0 4.8C7.0 5.0 8.0 5.4 8.7 5.8L11.1 13.5H13.9L18.3 4.5H15.5ZM36.2 13.5H38.7L36.5 4.5H34.3C33.7 4.5 33.3 4.8 33.1 5.3L29.5 13.5H32.3L32.9 11.9H36.3L36.2 13.5ZM33.6 9.8L35.0 6.1L35.8 9.8H33.6ZM29.4 6.7L29.8 4.7C29.0 4.4 28.0 4.3 27.1 4.3C24.4 4.3 22.6 5.6 22.6 7.4C22.6 8.8 23.9 9.5 24.9 10.0C25.9 10.5 26.3 10.8 26.3 11.2C26.3 11.9 25.4 12.2 24.6 12.2C23.4 12.2 22.7 12.0 21.8 11.6L21.4 13.7C22.2 14.0 23.4 14.2 24.5 14.2C27.4 14.2 29.2 12.9 29.2 11.0C29.2 9.9 28.5 9.1 27.0 8.4C26.1 7.9 25.5 7.6 25.5 7.2C25.5 6.7 26.0 6.3 27.1 6.3C28.0 6.3 28.8 6.5 29.4 6.7Z"
+                  fill="#1434CB"
+                />
+                <circle cx="44.5" cy="9" r="5.5" fill="#EB001B" />
+                <circle cx="50.5" cy="9" r="5.5" fill="#F79E1B" />
+                <path
+                  d="M47.5 4.65C48.7 5.65 49.5 7.23 49.5 9C49.5 10.77 48.7 12.35 47.5 13.35C46.3 12.35 45.5 10.77 45.5 9C45.5 7.23 46.3 5.65 47.5 4.65Z"
+                  fill="#FF5F00"
+                />
+              </svg>
+              Visa / MasterCard
+            </span>
+            <span className="payment-chip">
+              <svg width="42" height="20" viewBox="0 0 38 16" fill="none" aria-hidden="true">
+                <path
+                  d="M7.6 3.7C8.1 3.1 8.4 2.3 8.3 1.5C7.6 1.5 6.7 2.0 6.2 2.6C5.7 3.1 5.4 3.9 5.5 4.7C6.3 4.8 7.1 4.3 7.6 3.7ZM8.3 4.9C7.1 4.8 6.1 5.6 5.5 5.6C4.9 5.6 4.1 4.9 3.1 4.9C1.9 4.9 0.7 5.6 0.1 6.7C-1.2 8.9 -0.2 12.2 1.0 14.0C1.6 14.9 2.3 15.9 3.3 15.8C4.2 15.8 4.6 15.2 5.6 15.2C6.7 15.2 7.0 15.8 8.0 15.8C9.0 15.8 9.6 14.9 10.2 14.0C10.9 13.0 11.2 12.0 11.2 11.9C11.2 11.9 9.3 11.2 9.3 9.0C9.3 7.1 10.8 6.2 10.9 6.2C10.0 4.9 8.7 4.9 8.3 4.9Z"
+                  fill="#111827"
+                />
+                <path
+                  d="M15.8 2.8C17.8 2.8 19.2 4.1 19.2 6.0C19.2 7.9 17.8 9.2 15.8 9.2H13.7V13.0H12.0V2.8H15.8ZM13.7 7.8H15.4C16.8 7.8 17.5 7.1 17.5 6.0C17.5 4.9 16.8 4.2 15.4 4.2H13.7V7.8ZM22.3 13.1C20.8 13.1 19.8 12.2 19.8 10.9C19.8 9.5 20.9 8.8 22.8 8.7L24.8 8.6V8.0C24.8 7.1 24.2 6.6 23.2 6.6C22.3 6.6 21.7 7.0 21.5 7.7H20.0C20.1 6.3 21.4 5.3 23.3 5.3C25.2 5.3 26.4 6.3 26.4 7.9V13.0H24.9V11.8H24.8C24.3 12.6 23.4 13.1 22.3 13.1ZM22.7 11.8C23.9 11.8 24.8 11.0 24.8 10.0V9.7L23.0 9.8C21.9 9.9 21.4 10.3 21.4 10.9C21.4 11.4 21.9 11.8 22.7 11.8ZM28.7 15.6C28.3 15.6 27.9 15.6 27.7 15.5V14.2C27.9 14.3 28.2 14.3 28.4 14.3C29.1 14.3 29.5 14.0 29.7 13.2L29.9 12.8L27.1 5.4H28.9L30.8 11.2H30.9L32.8 5.4H34.5L31.4 13.5C30.8 15.0 30.1 15.6 28.7 15.6Z"
+                  fill="#111827"
+                />
+              </svg>
+              Apple Pay
+            </span>
+            <span className="payment-chip">
+              <svg width="42" height="20" viewBox="0 0 38 16" fill="none" aria-hidden="true">
+                <path
+                  d="M11.6 8.2C11.6 7.8 11.6 7.4 11.5 7.0H6.0V9.3H9.2C9.0 10.0 8.6 10.7 8.0 11.1V12.6H9.9C11.0 11.5 11.6 10.0 11.6 8.2Z"
+                  fill="#4285F4"
+                />
+                <path
+                  d="M6.0 14.0C7.6 14.0 8.9 13.5 9.9 12.6L8.0 11.1C7.5 11.5 6.8 11.7 6.0 11.7C4.5 11.7 3.2 10.7 2.7 9.3H0.8V10.8C1.8 12.8 3.7 14.0 6.0 14.0Z"
+                  fill="#34A853"
+                />
+                <path
+                  d="M2.7 9.3C2.6 8.9 2.5 8.5 2.5 8.0C2.5 7.5 2.6 7.1 2.7 6.7V5.2H0.8C0.3 6.1 0.0 7.0 0.0 8.0C0.0 9.0 0.3 9.9 0.8 10.8L2.7 9.3Z"
+                  fill="#FBBC05"
+                />
+                <path
+                  d="M6.0 4.3C6.9 4.3 7.7 4.6 8.3 5.2L10.0 3.5C8.9 2.5 7.6 2.0 6.0 2.0C3.7 2.0 1.8 3.2 0.8 5.2L2.7 6.7C3.2 5.3 4.5 4.3 6.0 4.3Z"
+                  fill="#EA4335"
+                />
+                <path
+                  d="M17.2 3.2C19.0 3.2 20.3 4.4 20.3 6.1C20.3 7.8 19.0 9.0 17.2 9.0H15.2V12.6H13.8V3.2H17.2ZM15.2 7.8H17.0C18.2 7.8 18.9 7.1 18.9 6.1C18.9 5.1 18.2 4.4 17.0 4.4H15.2V7.8ZM23.4 12.7C22.0 12.7 21.1 11.9 21.1 10.7C21.1 9.4 22.1 8.8 23.9 8.7L25.7 8.6V8.0C25.7 7.2 25.1 6.7 24.2 6.7C23.4 6.7 22.8 7.1 22.7 7.7H21.3C21.4 6.5 22.5 5.6 24.3 5.6C26.0 5.6 27.1 6.5 27.1 7.9V12.6H25.7V11.5H25.6C25.1 12.2 24.3 12.7 23.4 12.7ZM23.7 11.5C24.8 11.5 25.7 10.8 25.7 9.9V9.6L24.0 9.7C23.0 9.8 22.5 10.2 22.5 10.7C22.5 11.2 23.0 11.5 23.7 11.5ZM29.4 15.0C29.0 15.0 28.7 15.0 28.5 14.9V13.7C28.7 13.8 28.9 13.8 29.1 13.8C29.7 13.8 30.1 13.5 30.3 12.8L30.5 12.4L27.9 5.7H29.5L31.2 10.9H31.3L33.0 5.7H34.5L31.7 13.1C31.2 14.4 30.5 15.0 29.4 15.0Z"
+                  fill="#5F6368"
+                />
+              </svg>
+              Google Pay
+            </span>
+            <span className="payment-chip">
+              <svg width="22" height="22" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path
+                  d="M10 1.5L3 4.5V9.5C3 14.0 6.0 17.8 10 18.8C14.0 17.8 17 14.0 17 9.5V4.5L10 1.5Z"
+                  fill="#0D9488"
+                />
+                <path
+                  d="M9 6.5H11V9H13.5V11H11V13.5H9V11H6.5V9H9V6.5Z"
+                  fill="#FFFFFF"
+                />
+              </svg>
+              Direct Insurance Reimbursement Invoicing
+            </span>
+            <span className="payment-chip">
+              <svg width="22" height="22" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <rect x="2" y="3.5" width="16" height="14" rx="2.5" fill="#0284C7" />
+                <path d="M2 7.5H18" stroke="#E0F2FE" strokeWidth="1.5" />
+                <circle cx="6.5" cy="11.5" r="1.2" fill="#FFFFFF" />
+                <circle cx="10" cy="11.5" r="1.2" fill="#FFFFFF" />
+                <circle cx="13.5" cy="11.5" r="1.2" fill="#FFFFFF" />
+                <circle cx="6.5" cy="14.5" r="1.2" fill="#BAE6FD" />
+                <circle cx="10" cy="14.5" r="1.2" fill="#BAE6FD" />
+              </svg>
+              0% 4-Month Installment Options
+            </span>
           </div>
         </div>
       </section>

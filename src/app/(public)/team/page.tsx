@@ -1,4 +1,4 @@
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb, staffMembers } from "@/db";
 import { TeamClient } from "./team-client";
@@ -25,7 +25,8 @@ export default async function TeamPage() {
     .from(staffMembers)
     .where(
       and(
-        eq(staffMembers.active, true), (eq(staffMembers.role, "dentist")),
+        eq(staffMembers.active, true),
+        eq(staffMembers.role, "dentist"),
       ),
     )
     .orderBy(asc(staffMembers.fullName));

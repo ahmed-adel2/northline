@@ -1,17 +1,11 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
-import { formatCurrency, formatDate } from "@/lib/demo-data";
+import { useState, useMemo } from "react";
+import { formatCurrency, fmtDate as formatDate } from "@/lib/format";
+import { ArrowUpRight } from "@/components/icons";
+import { useScrollEdge } from "@/lib/use-scroll-edge";
 import { createLabOrder, advanceLabStatus } from "./actions";
 import { LabOrder } from "@/db";
-
-function ArrowUpRight() {
-  return (
-    <svg className="inline-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 const statusOrder = ["sent", "in-production", "shipped", "received", "delivered"];
 
@@ -28,8 +22,6 @@ export function LabsClient({
   const [search, setSearch] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [tableScrollEdge, setTableScrollEdge] = useState<"none" | "end">("none");
-  const tableWrapRef = useRef<HTMLDivElement>(null);
 
   // New order form state
   const [newPatientId, setNewPatientId] = useState(patients[0]?.id || "");
@@ -56,26 +48,11 @@ export function LabsClient({
   const completed = useMemo(() => orders.filter((l) => ["delivered", "rejected"].includes(l.status)), [orders]);
   const totalSpend = useMemo(() => orders.reduce((s, l) => s + (parseFloat(l.cost) || 0), 0), [orders]);
 
-  useEffect(() => {
-    const wrap = tableWrapRef.current;
-    if (!wrap) return;
-
-    const updateEdge = () => {
-      const hasMoreToRight = wrap.scrollWidth - wrap.clientWidth > 1;
-      setTableScrollEdge(hasMoreToRight && wrap.scrollLeft <= 1 ? "end" : "none");
-    };
-
-    updateEdge();
-    wrap.addEventListener("scroll", updateEdge, { passive: true });
-    const resizeObserver = new ResizeObserver(updateEdge);
-    resizeObserver.observe(wrap);
-    const table = wrap.querySelector("table");
-    if (table) resizeObserver.observe(table);
-    return () => {
-      wrap.removeEventListener("scroll", updateEdge);
-      resizeObserver.disconnect();
-    };
-  }, [filteredOrders.length]);
+  const { wrapRef: tableWrapRef, scrollEdge: tableScrollEdge } = useScrollEdge(
+    filteredOrders.length,
+    "none",
+    { onlyEnd: true },
+  );
 
   // Advance lifecycle in DB
   const handleAdvanceStep = async (orderId: string, currentStatus: string) => {

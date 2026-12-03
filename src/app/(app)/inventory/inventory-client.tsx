@@ -1,17 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { formatCurrency } from "@/lib/demo-data";
+import { useMemo, useState } from "react";
+import { formatCurrency } from "@/lib/format";
+import { ArrowUpRight } from "@/components/icons";
+import { useScrollEdge } from "@/lib/use-scroll-edge";
 import { addInventoryItem, restockInventoryItem } from "./actions";
 import { InventoryItem } from "@/db";
-
-function ArrowUpRight() {
-  return (
-    <svg className="inline-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 const CATEGORIES = ["All", "Restorative", "Hygiene", "Anaesthesia", "PPE", "Impressions", "Prosthetics", "Sterilisation"];
 
@@ -23,8 +17,6 @@ export function InventoryClient({ initialItems }: { initialItems: InventoryItem[
   const [restockModalItem, setRestockModalItem] = useState<InventoryItem | null>(null);
   const [restockQty, setRestockQty] = useState("10");
   const [submitting, setSubmitting] = useState(false);
-  const [inventoryScrollEdge, setInventoryScrollEdge] = useState<"none" | "start" | "end">("none");
-  const inventoryTableWrapRef = useRef<HTMLDivElement>(null);
 
   // New item form state
   const [newName, setNewName] = useState("");
@@ -48,37 +40,10 @@ export function InventoryClient({ initialItems }: { initialItems: InventoryItem[
     });
   }, [items, search, categoryFilter]);
 
-  useEffect(() => {
-    const tableWrap = inventoryTableWrapRef.current;
-    if (!tableWrap) return;
-
-    const updateScrollEdge = () => {
-      const maxScrollLeft = tableWrap.scrollWidth - tableWrap.clientWidth;
-
-      if (maxScrollLeft <= 1) {
-        setInventoryScrollEdge("none");
-      } else if (tableWrap.scrollLeft <= 1) {
-        setInventoryScrollEdge("end");
-      } else if (maxScrollLeft - tableWrap.scrollLeft <= 1) {
-        setInventoryScrollEdge("start");
-      } else {
-        setInventoryScrollEdge("none");
-      }
-    };
-
-    updateScrollEdge();
-    tableWrap.addEventListener("scroll", updateScrollEdge, { passive: true });
-
-    const resizeObserver = new ResizeObserver(updateScrollEdge);
-    resizeObserver.observe(tableWrap);
-    const table = tableWrap.querySelector("table");
-    if (table) resizeObserver.observe(table);
-
-    return () => {
-      tableWrap.removeEventListener("scroll", updateScrollEdge);
-      resizeObserver.disconnect();
-    };
-  }, [filteredItems.length]);
+  const { wrapRef: inventoryTableWrapRef, scrollEdge: inventoryScrollEdge } = useScrollEdge(
+    filteredItems.length,
+    "none",
+  );
   const lowStock = useMemo(() => items.filter((i) => i.status === "low" || i.status === "out-of-stock"), [items]);
   const inStockCount = useMemo(() => items.filter((i) => i.status === "in-stock").length, [items]);
   const totalValue = useMemo(() => items.reduce((s, i) => s + i.quantity * (parseFloat(i.unitCost) || 0), 0), [items]);

@@ -4,14 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import "@/app/home.css";
 import { PageHeroVisual } from "@/components/public/page-hero-visual";
-
-function ArrowUpRight() {
-  return (
-    <svg className="inline-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
+import { ArrowUpRight } from "@/components/icons";
 
 interface ServiceItem {
   number: string;
@@ -159,11 +152,6 @@ export default function Services({ showPricelist }: { showPricelist: boolean }) 
 
   return (
     <>
-      <div className="demo-banner animate-fade-in-down">
-        <span className="demo-dot" aria-hidden="true" />
-        Demo clinic · Clinic details, prices, and patient stories are fictional
-      </div>
-
       <section className="page-hero" aria-labelledby="page-title">
         <div className="page-hero-copy">
           <p className="hero-location">
@@ -286,7 +274,7 @@ export default function Services({ showPricelist }: { showPricelist: boolean }) 
                   href={`/contact?service=${encodeURIComponent(service.title)}`}
                   className="button-link service-action-link"
                 >
-                  Consultation <ArrowUpRight />
+                  Consultation <ArrowUpRight strokeWidth={1.8} />
                 </Link>
               </div>
             </article>
@@ -306,7 +294,7 @@ export default function Services({ showPricelist }: { showPricelist: boolean }) 
           </div>
           <div className="cta-buttons">
             <Link href="/contact" className="button button-primary">
-              Book consultation <ArrowUpRight />
+              Book consultation <ArrowUpRight strokeWidth={1.8} />
             </Link>
             {showPricelist && (
               <Link href="/pricelist" className="button button-outline">

@@ -52,48 +52,6 @@ export async function createStaffMember(formData: FormData) {
   return { ok: true, data: created };
 }
 
-export async function updateDoctorProfile(id: string, formData: FormData) {
-  const s = await requirePerm("staff:write");
-  const db = getDb();
-  const [before] = await db.select().from(staffMembers).where(eq(staffMembers.id, id)).limit(1);
-
-  if (!before || (before.role !== "dentist" && before.role !== "owner")) {
-    throw new Error("Doctor profile not found.");
-  }
-
-  const [updated] = await db
-    .update(staffMembers)
-    .set({
-      fullName: str(formData, "fullName"),
-      specialty: opt(formData, "specialty"),
-      publicTitle: opt(formData, "publicTitle"),
-      experience: opt(formData, "experience"),
-      availability: opt(formData, "availability"),
-      languages: lines(formData, "languages"),
-      qualifications: lines(formData, "qualifications"),
-      bio: opt(formData, "bio"),
-      philosophy: opt(formData, "philosophy"),
-      updatedAt: new Date(),
-    })
-    .where(eq(staffMembers.id, id))
-    .returning();
-
-  if (!updated) {
-    throw new Error("Doctor profile could not be updated.");
-  }
-
-  await logAudit(s, {
-    action: "update",
-    entity: "staff_member",
-    entityId: id,
-    before,
-    after: updated,
-  });
-  revalidatePath("/staff");
-  revalidatePath("/team");
-  return { ok: true, data: updated };
-}
-
 export async function updateStaffProfile(id: string, formData: FormData) {
   const s = await requirePerm("staff:write");
   const db = getDb();

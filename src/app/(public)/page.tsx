@@ -1,7 +1,10 @@
-import "@/app/home.css";
+﻿import "@/app/home.css";
+import { CareCarousel } from "@/components/public/care-carousel";
 import { AppointmentRequestDemo } from "@/components/public/appointment-request-demo";
+import { getPublicClinicSettings } from "@/lib/public-clinic-settings";
 import { HomeHeroVideo } from "@/components/public/home-hero-video";
 import ToothScroll from "@/components/public/toothScroll";
+import { ArrowUpRight } from "@/components/icons";
 
 const services = [
   {
@@ -20,18 +23,10 @@ const services = [
 
 const careSteps = ["Listen", "Examine", "Plan", "Follow up"];
 
-function ArrowUpRight() {
+function ArrowDown() {
   return (
     <svg className="inline-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function ArrowUp() {
-  return (
-    <svg className="inline-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M8 3v10M4 7l4-4 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M8 13v-10M4 9l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -52,13 +47,11 @@ function PlusIcon() {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const clinicSettings = await getPublicClinicSettings();
   return (
     <div className="home-page">
-      <div className="demo-banner">
-        <span className="demo-dot" aria-hidden="true" />
-        Demo clinic · Clinic details, prices, and patient stories are fictional
-      </div>
+
 
       <section className="hero" id="home" aria-labelledby="hero-title">
         <div className="hero-copy">
@@ -71,7 +64,7 @@ export default function Home() {
             <a className="button button-primary" href="/contact">
               Contact options <ArrowUpRight />
             </a>
-            <a className="text-link" href="#care">Explore care <ArrowUp /></a>
+            <a className="text-link" href="#care">Explore care <ArrowDown /></a>
           </div>
           <div className="hero-note">
             <span className="note-check"><CheckIcon /></span>
@@ -84,8 +77,8 @@ export default function Home() {
       </section>
 
       <section className="visit-strip" aria-label="Appointment card example details">
-        <div className="visit-mark"><span><PlusIcon /></span> A FIRST VISIT</div>
-        <div className="visit-item"><span>THE START</span><strong>A conversation</strong></div>
+        <div className="visit-mark"><span><PlusIcon /></span> AT FIRST VISIT</div>
+        <div className="visit-item"><span>THE START</span><strong>A fruitful conversation</strong></div>
         <div className="visit-item"><span>THE FOCUS</span><strong>Your questions first</strong></div>
         <div className="visit-item"><span>THE NEXT STEP</span><strong>Clear options, together</strong></div>
         <a href="/contact" className="button button-primary visit-action">
@@ -93,26 +86,7 @@ export default function Home() {
         </a>
       </section>
 
-      <section className="care-section section-wrap" id="care" aria-labelledby="care-title">
-        <div className="section-intro">
-          <div>
-            <h2 id="care-title">Good dentistry begins with understanding.</h2>
-          </div>
-          <p className="section-description">
-            Example service descriptions only. A clinic should publish care information reviewed
-            by its own team.
-          </p>
-        </div>
-        <div className="service-list">
-          {services.map((service) => (
-            <a className="service-row" href="/services" key={service.title}>
-              <h3>{service.title}</h3>
-              <p>{service.description}</p>
-              <span className="service-arrow"><ArrowUpRight /></span>
-            </a>
-          ))}
-        </div>
-      </section>
+      <CareCarousel services={services} />
 
       <ToothScroll />
 
@@ -134,8 +108,9 @@ export default function Home() {
       </section>
 
       <div className="section-wrap request-wrap">
-        <AppointmentRequestDemo />
+        <AppointmentRequestDemo clinicPhone={clinicSettings.phone} />
       </div>
     </div>
   );
 }
+

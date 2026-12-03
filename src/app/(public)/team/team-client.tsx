@@ -4,16 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import "@/app/home.css";
 import { PageHeroVisual } from "@/components/public/page-hero-visual";
+import { ArrowUpRight } from "@/components/icons";
 
-function ArrowUpRight() {
-  return (
-    <svg className="inline-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-export interface PublicDoctor {
+interface PublicDoctor {
   id: string;
   fullName: string;
   specialty: string | null;
@@ -41,11 +34,6 @@ export function TeamClient({ doctors }: { doctors: PublicDoctor[] }) {
 
   return (
     <>
-      <div className="demo-banner animate-fade-in-down">
-        <span className="demo-dot" aria-hidden="true" />
-        Demo clinic · Clinic details, prices, and patient stories are fictional
-      </div>
-
       <section className="page-hero" aria-labelledby="page-title">
         <div className="page-hero-copy">
           <p className="hero-location">
@@ -215,7 +203,7 @@ export function TeamClient({ doctors }: { doctors: PublicDoctor[] }) {
                     href={`/contact?doctor=${encodeURIComponent(member.fullName)}`}
                     className="button button-primary team-book-btn"
                   >
-                    Book with Dr. {member.fullName.replace(/^Dr\.\s*/i, "").split(/\s+/)[0]} <ArrowUpRight />
+                    Book with Dr. {member.fullName.replace(/^Dr\.\s*/i, "").split(/\s+/)[0]} <ArrowUpRight strokeWidth={1.8} />
                   </Link>
                 </div>
               </div>

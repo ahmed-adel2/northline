@@ -85,6 +85,7 @@ export default function AccessDenied() {
         }}
       >
         <span
+          className="animate-spin"
           style={{
             display: "inline-block",
             width: "14px",
@@ -92,7 +93,6 @@ export default function AccessDenied() {
             border: "2px solid var(--clinic-hairline)",
             borderTopColor: "var(--clinic-teal)",
             borderRadius: "50%",
-            animation: "spin 1s linear infinite",
           }}
         />
         <span>Signing out and redirecting...</span>
