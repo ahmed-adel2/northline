@@ -16,11 +16,35 @@ export const fmtTime = (t: string) => t.slice(0, 5);
 export const fmtMoney = (n: number | string) =>
   `${CURRENCY} ${new Intl.NumberFormat("en-EG", { maximumFractionDigits: 0 }).format(Number(n))}`;
 
+export function formatCurrency(amount: number) {
+  return new Intl.NumberFormat("en-EG", {
+    style: "decimal",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(Math.abs(amount));
+}
+
 /** Today's date in the clinic's timezone as YYYY-MM-DD. */
 export function todayISO() {
   const tz = process.env.NEXT_PUBLIC_CLINIC_TZ ?? "Africa/Cairo";
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
 }
+
+/** Format a Date into YYYY-MM-DD in a clinic timezone. */
+export function clinicDateKey(
+  date: Date,
+  timeZone = process.env.NEXT_PUBLIC_CLINIC_TZ ?? "Africa/Cairo",
+) {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 export function addDays(iso: string, n: number) {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -28,3 +52,33 @@ export function addDays(iso: string, n: number) {
 }
 export const waLink = (phone: string, text?: string) =>
   `https://wa.me/${phone.replace(/\D/g, "")}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+
+/** Escape a CSV cell value and neutralise spreadsheet formula injection. */
+export function csvCell(value: string | number | null | undefined): string {
+  const text = String(value ?? "");
+  const safeText = /^[\t\r ]*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replaceAll('"', '""')}"`;
+}
+
+/** Trigger a client-side UTF-8 CSV download with BOM for Excel compatibility. */
+export function downloadCsv(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number | null | undefined>>,
+) {
+  const csvContent =
+    "\uFEFF" +
+    [
+      headers.map(csvCell).join(","),
+      ...rows.map((row) => row.map(csvCell).join(",")),
+    ].join("\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.setAttribute("href", url);
+  link.setAttribute("download", filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}

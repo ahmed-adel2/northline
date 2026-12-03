@@ -44,7 +44,7 @@ export default function ToothScroll() {
 
     return (
         <section ref={sectionRef} className="tooth-section">
-            <h2 className="tooth-title">A clean tooth is a happy tooth</h2>
+            <h2 className="tooth-title">A clean tooth is a <span className="underline text-teal-700">happy</span> tooth</h2>
             <div className="tooth-stage">
                 <div className="tooth-wrap">
                     <svg viewBox="0 0 200 260" className="tooth-svg" role="img" aria-label="Illustration of a tooth being cleaned">

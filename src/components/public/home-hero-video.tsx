@@ -57,7 +57,7 @@ export function HomeHeroVideo() {
         loop
         muted
         playsInline
-        preload="auto"
+        preload="metadata"
         poster="/images/clinic-intro-poster.jpg"
         aria-label="A cinematic introduction to the clinic"
       >

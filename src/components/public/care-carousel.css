@@ -1,0 +1,238 @@
+.care-carousel {
+  --care-progress: 0;
+  --care-sticky-top: 5rem;
+  height: 300svh;
+  overflow: clip;
+  background: var(--clinic-ground);
+}
+
+.care-carousel-stage {
+  position: sticky;
+  top: var(--care-sticky-top);
+  display: flex;
+  height: calc(100svh - var(--care-sticky-top));
+  min-height: 34rem;
+  align-items: center;
+  overflow: clip;
+  width:100%
+}
+
+.care-carousel-inner {
+  width: min(100% - 3rem, 1120px);
+  margin-inline: auto;
+}
+
+.care-carousel-intro {
+  display: flex;
+  align-items: end;
+  justify-content: space-around;
+  gap: 2rem;
+  margin-bottom: clamp(1.25rem, 3vh, 2.25rem);
+}
+
+.care-carousel-intro h2 {
+  max-width: 12ch;
+  margin: 0 auto 0 0;
+  color: var(--clinic-ink);
+  font-size: clamp(2rem, 4.4vw, 3.75rem);
+  font-weight: 470;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.care-carousel-intro p {
+  max-width: 36ch;
+  margin: 0 0 0.2rem;
+  color: var(--clinic-muted);
+  font-size: 0.92rem;
+  line-height: 1.7;
+}
+
+.care-carousel-window {
+  overflow: clip;
+}
+
+.care-carousel-track {
+  display: flex;
+  width: 300%;
+  transform: translate3d(calc(var(--care-progress) * -66.666667%), 0, 0);
+  will-change: transform;
+}
+
+.care-carousel-slide {
+  display: grid;
+  width: 33.333333%;
+  min-width: 0;
+  grid-template-columns: 1.08fr 0.92fr;
+  align-items: stretch;
+  gap: clamp(1.5rem, 5vw, 4.5rem);
+  padding: 0.25rem;
+}
+
+.care-carousel-image {
+  position: relative;
+  min-height: clamp(18rem, 49vh, 34rem);
+  overflow: hidden;
+  background: var(--clinic-teal-tint);
+}
+
+.care-carousel-image img {
+  object-fit: cover;
+}
+
+.care-carousel-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding-inline-end: clamp(1rem, 3vw, 2.5rem);
+}
+
+.care-carousel-index {
+  color: var(--clinic-teal-deep);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+
+.care-carousel-copy h3 {
+  max-width: 11ch;
+  margin: 1rem 0 0.8rem;
+  color: var(--clinic-ink);
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.care-carousel-copy p {
+  max-width: 42ch;
+  margin: 0;
+  color: var(--clinic-muted);
+  font-size: clamp(0.92rem, 1.2vw, 1.05rem);
+  line-height: 1.7;
+}
+
+.care-carousel-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.6rem;
+  color: var(--clinic-teal-deep);
+  font-weight: 600;
+  text-underline-offset: 0.25em;
+}
+
+.care-carousel-link svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.care-carousel-progress {
+  height: 2px;
+  margin: clamp(1.25rem, 3vh, 2rem) 0.25rem 0;
+  overflow: hidden;
+  background: var(--clinic-hairline);
+}
+
+.care-carousel-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--clinic-teal);
+  transform: scaleX(calc(0.12 + var(--care-progress) * 0.88));
+  transform-origin: left center;
+}
+
+@media (max-width: 767px) {
+  .care-carousel {
+    --care-sticky-top: 4.7rem;
+  }
+
+  .care-carousel-stage {
+    min-height: 0;
+  }
+
+  .care-carousel-inner {
+    width: calc(100% - 2rem);
+  }
+
+  .care-carousel-intro {
+    display: block;
+    margin-bottom: 1rem;
+  }
+
+  .care-carousel-intro h2 {
+    max-width: 14ch;
+    font-size: clamp(1.8rem, 8vw, 2.5rem);
+  }
+
+  .care-carousel-intro p {
+    margin-top: 0.55rem;
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+
+  .care-carousel-slide {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .care-carousel-image {
+    min-height: 0;
+    height: clamp(11rem, 34svh, 17rem);
+  }
+
+  .care-carousel-copy h3 {
+    margin: 0.35rem 0 0.4rem;
+    font-size: clamp(1.6rem, 7vw, 2.2rem);
+  }
+
+  .care-carousel-copy p {
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+
+  .care-carousel-link {
+    min-height: 44px;
+    margin-top: 0.35rem;
+  }
+
+  .care-carousel-progress {
+    margin-top: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .care-carousel {
+    height: auto;
+    overflow: visible;
+  }
+
+  .care-carousel-stage {
+    position: static;
+    display: block;
+    height: auto;
+    min-height: 0;
+    padding-block: 4rem;
+    overflow: visible;
+  }
+
+  .care-carousel-track {
+    display: grid;
+    width: 100%;
+    gap: 2rem;
+    transform: none;
+  }
+
+  .care-carousel-slide {
+    width: 100%;
+  }
+
+  .care-carousel-progress {
+    display: none;
+  }
+}

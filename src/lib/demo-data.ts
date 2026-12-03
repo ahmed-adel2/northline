@@ -1,6 +1,5 @@
 /**
  * Comprehensive synthetic demo data for DentoRash — Northline Dental Clinic.
- * All records are fictional and flagged as demo. Wiped on real-clinic provisioning.
  */
 
 // ─── Patients ──────────────────────────────────────────────────────────────────
@@ -616,25 +615,6 @@ export const demoLabOrders: DemoLabOrder[] = [
   { id: "LAB-003", patientId: "P-007", patientName: "Reem Mansour", doctorId: "D-003", labName: "Elite Dental Lab", workType: "E-max Veneers", tooth: "11,12,21,22", sentDate: "2026-11-10", expectedDate: "2026-12-05", status: "sent", cost: 4000, notes: "BL1 shade, mock-up approved" },
 ];
 
-// ─── Finance summary ───────────────────────────────────────────────────────────
-
-export interface MonthlyRevenue {
-  month: string;
-  revenue: number;
-  expenses: number;
-  collected: number;
-}
-
-export const demoMonthlyRevenue: MonthlyRevenue[] = [
-  { month: "May", revenue: 42000, expenses: 18500, collected: 38000 },
-  { month: "Jun", revenue: 38500, expenses: 17200, collected: 35000 },
-  { month: "Jul", revenue: 35000, expenses: 16800, collected: 32000 },
-  { month: "Aug", revenue: 29000, expenses: 15400, collected: 26500 },
-  { month: "Sep", revenue: 44500, expenses: 19200, collected: 41000 },
-  { month: "Oct", revenue: 51200, expenses: 21500, collected: 48000 },
-  { month: "Nov", revenue: 28400, expenses: 11800, collected: 24600 },
-];
-
 // ─── Insurance Claims ─────────────────────────────────────────────────────────
 
 export type ClaimStatus = "draft" | "submitted" | "pending" | "approved" | "partial" | "rejected" | "resubmitted";
@@ -659,45 +639,3 @@ export const demoClaims: DemoClaim[] = [
   { id: "CLM-002", invoiceId: "INV-004", patientId: "P-004", patientName: "Sara Hassan", insurance: "AXA Egypt", memberId: "AX-77123456", submittedDate: "2026-11-19", amount: 228, approvedAmount: 228, status: "approved" },
   { id: "CLM-003", invoiceId: "INV-003", patientId: "P-003", patientName: "Khalid Nasser", insurance: "", memberId: "", submittedDate: "", amount: 0, status: "draft", notes: "Patient has no insurance. Cash payment only." },
 ];
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-export function formatDate(iso: string) {
-  if (!iso) return "—";
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
-
-export function formatCurrency(amount: number) {
-  return new Intl.NumberFormat("en-EG", {
-    style: "decimal",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(Math.abs(amount));
-}
-
-export function getPatientById(id: string) {
-  return demoPatients.find((p) => p.id === id);
-}
-
-export function getAppointmentsForDate(date: string) {
-  return demoAppointments.filter((a) => a.date === date);
-}
-
-export function getAppointmentsForPatient(patientId: string) {
-  return demoAppointments.filter((a) => a.patientId === patientId);
-}
-
-export function getTreatmentPlansForPatient(patientId: string) {
-  return demoTreatmentPlans.filter((tp) => tp.patientId === patientId);
-}
-
-export function getInvoicesForPatient(patientId: string) {
-  return demoInvoices.filter((inv) => inv.patientId === patientId);
-}
-
-export const TODAY = "2026-11-22";

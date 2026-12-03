@@ -4,23 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Show, UserButton, useUser, useOrganizationList } from "@clerk/nextjs";
-
-function ArrowUpRight() {
-  return (
-    <svg className="inline-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function BrandSymbol() {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <path d="M16 3.5c-2.2 0-3.7 1.1-5.7 1.1-1.7 0-3.4-.8-5.1.1-2 1.1-2.2 4.2-1.7 7.2.8 4.9 3.5 13.8 6.2 16.1 1.5 1.3 2.8.2 3.4-2.2.7-2.7 1-5.1 2.9-5.1s2.2 2.4 2.9 5.1c.6 2.4 1.9 3.5 3.4 2.2 2.7-2.3 5.4-11.2 6.2-16.1.5-3 .3-6.1-1.7-7.2-1.7-.9-3.4-.1-5.1-.1-2 0-3.5-1.1-5.7-1.1Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="M16 8v8m-4-4h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
+import { ArrowUpRight, BrandSymbol } from "@/components/icons";
 
 export function SiteHeader({ showPricelist, showLoyaltyPoints }: { showPricelist: boolean; showLoyaltyPoints: boolean }) {
   const [scrolled, setScrolled] = useState(false);
@@ -60,7 +44,7 @@ export function SiteHeader({ showPricelist, showLoyaltyPoints }: { showPricelist
 
   return (
     <header className={`site-header ${scrolled ? "scrolled" : ""}`} role="banner">
-      <Link className="brand" href="/" aria-label="DentoRash demo clinic home">
+      <Link className="brand" href="/">
         <span className="brand-symbol" aria-hidden="true"><BrandSymbol /></span>
         <span className="brand-type">
           <strong>Northline</strong>
