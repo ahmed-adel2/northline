@@ -1,10 +1,6 @@
-# Northline Dental Clinic
+﻿# Northline Dental Clinic
 
 Northline is a Next.js 16 dental-clinic application built on the DentoRash template. It includes a public clinic website and a Clerk-protected staff clinic system backed by Supabase PostgreSQL and Drizzle ORM.
-
-The repository currently contains a **synthetic Northline demo clinic**. Patient, staff, appointment, invoice, inventory, treatment, lab, insurance, case, and testimonial data must be treated as fictional.
-
-## Features
 
 ### Public website
 
@@ -12,7 +8,7 @@ The repository currently contains a **synthetic Northline demo clinic**. Patient
 - Responsive clinic header/footer and sticky WhatsApp action
 - Public clinic settings for name, address, phone, email, opening hours, pricelist, and loyalty
 - Clerk-backed patient check-in/arrival registration
-- Demo-only appointment/contact forms where no real submission backend exists
+- Contact-page availability from clinic opening hours and active calendar appointments; WhatsApp requests open with a prefilled message
 
 ### Staff system
 
@@ -145,7 +141,7 @@ For UI work, also verify:
 
 ## Current Limitations
 
-- Public appointment and contact forms may be demo-only and do not send data.
+- Appointment requests open a prefilled WhatsApp message; the visitor must send it, and the clinic confirms the time in the staff calendar.
 - Settings integration statuses are display data, not proof of live provider connectivity.
 - WhatsApp uses direct links rather than WhatsApp Cloud automation.
 - Analytics uses a 32% estimated expense calculation when no expense ledger exists.
@@ -159,3 +155,4 @@ For UI work, also verify:
 - `DESIGN.md`: visual system and interaction conventions.
 - `AGENTS.md`: repository and implementation instructions.
 - `README.md`: setup and operations.
+

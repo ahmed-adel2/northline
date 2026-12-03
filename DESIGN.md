@@ -187,17 +187,6 @@ Do not add autoplay, perpetual decorative animation, or motion that hides critic
 - Avoid hard-coded width assumptions below 768px.
 - CSS custom properties are preferred for recurring colors/radii.
 
-## Demo and Trust Language
-
-Public demo surfaces must retain clear synthetic labeling:
-
-- Demo banner on the home page.
-- "Demo only · Nothing is sent or saved" on the sample appointment form.
-- Synthetic case/testimonial language rather than real-patient claims.
-- No real ratings, outcomes, client names, benchmarks, or unprovided testimonials.
-
-The public UI has a Northline brand, but DentoRash is the platform identity. Do not imply that this is a real clinic without replacing clinic content and removing seed/demo flags.
-
 ## Boundaries and Anti-Patterns
 
 Do not:

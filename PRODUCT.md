@@ -1,4 +1,4 @@
-# Northline Dental Clinic / DentoRash Product Brief
+﻿# Northline Dental Clinic / DentoRash Product Brief
 
 <!-- impeccable:product-schema 1 -->
 
@@ -13,9 +13,6 @@ The application is a DentoRash dental-clinic platform. The current instance is b
 - Public site: Northline-branded pages for discovery, trust, services, pricing, cases, team, contact, and patient check-in.
 - Staff system: an internal clinic operations product for the receptionist, dentist, and owner roles.
 - Tenant model: one clinic deployment, one database, one configuration. The repository is not a runtime multi-tenant router.
-- Demo model: patient, staff, appointment, invoice, inventory, lab, insurance, and case data are fictional. All seeded database records are marked `is_demo`.
-
-Do not present demo patients, prices, testimonials, case outcomes, ratings, staff, or clinic details as real. The public demo banner explicitly identifies fictional content.
 
 ## Users
 
@@ -61,7 +58,7 @@ The core operating loop is: find or register a patient, book a visit, check in, 
 - `/checkin`: Clerk sign-in required; records an arrival and attempts to match it to a patient by email or phone.
 - `/sign-in` and `/sign-up`: Clerk-hosted account flows.
 
-The public contact and appointment-request forms in the current demo are intentionally non-submitting where they do not have a real backend.
+The contact page reads clinic opening hours and the next 14 days of appointment availability. Visitors can choose a free 30-minute time and open a prefilled WhatsApp request; clinic staff confirm requests by creating or confirming an appointment in the calendar. WhatsApp still requires the visitor to send the prepared message.
 
 ### Staff system
 
@@ -183,3 +180,4 @@ One-clinic deployment identity comes from configuration, not a runtime tenant ro
 4. Demo data is synthetic and must remain labeled in every public context.
 5. A clinic can be launched by configuration and database provisioning rather than by forking application code.
 6. Preserve English and logical CSS layout so RTL can be introduced structurally later.
+
