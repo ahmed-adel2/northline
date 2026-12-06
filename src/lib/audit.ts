@@ -1,8 +1,12 @@
 import { auditLogs, getDb } from "@/db";
 import type { Session } from "@/lib/auth";
 
+type AuditActor =
+  | Pick<Session, "userId" | "name" | "role">
+  | { userId: string; name: string; role: "patient" };
+
 export async function logAudit(
-  s: Session,
+  s: AuditActor,
   e: { action: string; entity: string; entityId?: string; before?: unknown; after?: unknown },
 ) {
   try {

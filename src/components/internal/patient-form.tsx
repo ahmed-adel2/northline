@@ -6,6 +6,7 @@ import type { FormState } from "@/lib/form";
 export type PatientDefaults = Partial<{
   fullName: string; dob: string | null; gender: string | null; phone: string; email: string | null;
   nationalId: string | null; address: string | null; bloodType: string | null; allergies: string[];
+  medicalHistory: string | null; currentMedications: string | null;
   insuranceProvider: string | null; insuranceMemberId: string | null; notes: string | null; loyaltyPoints: number;
 }>;
 
@@ -57,13 +58,19 @@ export function PatientForm({
         <label className="m-field m-span">Allergies (comma separated)
           <input name="allergies" defaultValue={(d.allergies ?? []).join(", ")} placeholder="Penicillin, Latex" />
         </label>
+        <label className="m-field m-span">Medical history
+          <textarea name="medicalHistory" rows={4} defaultValue={d.medicalHistory ?? ""} />
+        </label>
+        <label className="m-field m-span">Current medications
+          <textarea name="currentMedications" rows={3} defaultValue={d.currentMedications ?? ""} />
+        </label>
         <label className="m-field">Insurance provider
           <input name="insuranceProvider" defaultValue={d.insuranceProvider ?? ""} />
         </label>
         <label className="m-field">Member ID
           <input name="insuranceMemberId" defaultValue={d.insuranceMemberId ?? ""} />
         </label>
-        <label className="m-field m-span">Notes
+        <label className="m-field m-span">Administrative notes
           <textarea name="notes" rows={3} defaultValue={d.notes ?? ""} />
         </label>
         {typeof d.loyaltyPoints === "number" && (

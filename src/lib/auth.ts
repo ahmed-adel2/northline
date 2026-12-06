@@ -1,5 +1,5 @@
 import { auth, clerkClient, currentUser } from "@clerk/nextjs/server";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb, staffMembers } from "@/db";
@@ -19,7 +19,11 @@ const PERMS: Record<string, Role[]> = {
   "labs:write": ["owner", "dentist", "receptionist"],
   "invoices:write": ["owner", "receptionist"],
   "inventory:write": ["owner", "dentist", "receptionist"],
-  "reports:export": ["owner", "dentist", "receptionist"],
+  "staff:read": ["owner"],
+  "finance:read": ["owner"],
+  "expenses:write": ["owner"],
+  "reservations:manage": ["owner", "receptionist"],
+  "reports:export": ["owner", "receptionist"],
 };
 
 export function can(role: Role, perm: keyof typeof PERMS | string) {
@@ -28,14 +32,12 @@ export function can(role: Role, perm: keyof typeof PERMS | string) {
   return (PERMS[perm] ?? ["owner"]).includes(role);
 }
 
-async function isNorthlineOrgAdmin(
+export async function isNorthlineOrgMember(
   userId: string,
   orgId?: string | null,
   orgSlug?: string | null,
-  orgRole?: string | null
 ): Promise<boolean> {
   const configuredOrgId = process.env.CLERK_NORTHLINE_ORG_ID || process.env.CLERK_ORG_ID;
-  const isAdminRole = (role?: string | null) => role === "org:admin" || role === "admin";
   const isNorthlineOrg = (id?: string | null, slug?: string | null, name?: string | null) => {
     if (configuredOrgId) return id === configuredOrgId;
     return Boolean(
@@ -43,30 +45,28 @@ async function isNorthlineOrgAdmin(
     );
   };
 
-  if (orgId && isAdminRole(orgRole) && isNorthlineOrg(orgId, orgSlug, null)) {
+  if (orgId && isNorthlineOrg(orgId, orgSlug, null)) {
     return true;
   }
 
-  try {
-    const client = await clerkClient();
-    const memberships = await client.users.getOrganizationMembershipList({ userId });
-    return memberships.data.some(
-      (m) =>
-        isAdminRole(m.role) &&
-        isNorthlineOrg(m.organization.id, m.organization.slug, m.organization.name)
-    );
-  } catch {
-    return false;
-  }
+  const client = await clerkClient();
+  const memberships = await client.users.getOrganizationMembershipList({ userId });
+  return memberships.data.some((membership) =>
+    isNorthlineOrg(
+      membership.organization.id,
+      membership.organization.slug,
+      membership.organization.name,
+    )
+  );
 }
 
-/** Resolves the signed-in Northline Clerk org admin to a clinic role, or redirects. Cached per request. */
+/** Resolves an active Northline organization member to their linked clinic role. Cached per request. */
 export const getSession = cache(async (): Promise<Session> => {
-  const { userId, orgId, orgSlug, orgRole } = await auth();
+  const { userId, orgId, orgSlug } = await auth();
   if (!userId) redirect("/sign-in");
 
-  const isAdmin = await isNorthlineOrgAdmin(userId, orgId, orgSlug, orgRole);
-  if (!isAdmin) redirect("/403");
+  const isMember = await isNorthlineOrgMember(userId, orgId, orgSlug);
+  if (!isMember) redirect("/403");
 
   const db = getDb();
   const [row] = await db
@@ -91,10 +91,14 @@ export const getSession = cache(async (): Promise<Session> => {
     const matches = await db
       .select()
       .from(staffMembers)
-      .where(sql`lower(${staffMembers.email}) = ${email}`)
+      .where(and(
+        sql`lower(${staffMembers.email}) = ${email}`,
+        or(isNull(staffMembers.clerkUserId), eq(staffMembers.clerkUserId, userId)),
+      ))
       .limit(2);
     if (matches.length === 1) {
       const byEmail = matches[0];
+      if (!byEmail.active) redirect("/403");
       const [updated] = await db
         .update(staffMembers)
         .set({ clerkUserId: userId, updatedAt: new Date() })

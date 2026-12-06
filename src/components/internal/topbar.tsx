@@ -1,21 +1,8 @@
 import { currentUser } from "@clerk/nextjs/server";
-import { and, count, lte, ne } from "drizzle-orm";
-import { getDb, tasks } from "@/db";
-import { todayISO } from "@/lib/format";
 import { UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 
-async function dueCount() {
-  try {
-    const [r] = await getDb().select({ n: count() }).from(tasks)
-      .where(and(ne(tasks.status, "done"), lte(tasks.dueDate, todayISO())));
-    return r?.n ?? 0;
-  } catch {
-    return 0;
-  }
-}
-
-export async function TopBar({ role, dueCount: propDue }: { role?: string; dueCount?: number }) {
+export async function TopBar({ role, dueCount: due }: { role?: string; dueCount: number | null }) {
   let user = null;
   try {
     user = await currentUser();
@@ -23,7 +10,6 @@ export async function TopBar({ role, dueCount: propDue }: { role?: string; dueCo
     // build time or unauthenticated
   }
 
-  const due = propDue !== undefined ? propDue : await dueCount();
   const displayName = user?.firstName
     ? `${user.firstName}${user.lastName ? ` ${user.lastName}` : ""}`
     : user?.emailAddresses?.[0]?.emailAddress ?? "Admin";
@@ -57,14 +43,19 @@ export async function TopBar({ role, dueCount: propDue }: { role?: string; dueCo
       </div>
 
       <div className="topbar-right">
-        <Link href="/tasks?f=due" className="icon-button" aria-label={`${due} tasks due`} title={`${due} tasks due`}>
+        <Link
+          href="/tasks?f=due"
+          className="icon-button"
+          aria-label={due === null ? "Task count unavailable. Open tasks to review due work." : `${due} tasks due`}
+          title={due === null ? "Task count unavailable" : `${due} tasks due`}
+        >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
             <path d="M13.73 21a2 2 0 0 1-3.46 0" />
           </svg>
-          {due > 0 && (
+          {(due === null || due > 0) && (
             <span className="notification-badge" aria-hidden="true">
-              {due > 99 ? "99+" : due}
+              {due === null ? "!" : due > 99 ? "99+" : due}
             </span>
           )}
         </Link>

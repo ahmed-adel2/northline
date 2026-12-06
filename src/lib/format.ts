@@ -30,6 +30,16 @@ export function todayISO() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
 }
 
+export function currentClinicTime() {
+  const tz = process.env.NEXT_PUBLIC_CLINIC_TZ ?? "Africa/Cairo";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: tz,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date());
+}
+
 /** Format a Date into YYYY-MM-DD in a clinic timezone. */
 export function clinicDateKey(
   date: Date,
@@ -49,6 +59,34 @@ export function addDays(iso: string, n: number) {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
+}
+
+export function clinicDateTimeToDate(
+  date: string,
+  time: string,
+  timeZone = process.env.NEXT_PUBLIC_CLINIC_TZ ?? "Africa/Cairo",
+) {
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.slice(0, 5).split(":").map(Number);
+  const wallClock = Date.UTC(year, month - 1, day, hour, minute);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(wallClock));
+  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const representedWallClock = Date.UTC(
+    value("year"),
+    value("month") - 1,
+    value("day"),
+    value("hour"),
+    value("minute"),
+  );
+  return new Date(wallClock + wallClock - representedWallClock);
 }
 export const waLink = (phone: string, text?: string) =>
   `https://wa.me/${phone.replace(/\D/g, "")}${text ? `?text=${encodeURIComponent(text)}` : ""}`;

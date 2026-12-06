@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import type { Role } from "@/lib/auth";
 
 type NavItem = {
   href: string;
   label: string;
   icon: React.ReactNode;
   badge?: number;
+  roles?: Role[];
 };
 
 export const navSections: { label: string; items: NavItem[] }[] = [
@@ -39,6 +41,17 @@ export const navSections: { label: string; items: NavItem[] }[] = [
         icon: (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+        ),
+      },
+      {
+        href: "/reservations",
+        label: "Requests",
+        roles: ["owner", "receptionist"],
+        icon: (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z" />
+            <path d="m9 15 2 2 4-4" />
           </svg>
         ),
       },
@@ -118,6 +131,7 @@ export const navSections: { label: string; items: NavItem[] }[] = [
       {
         href: "/analytics",
         label: "Analytics",
+        roles: ["owner"],
         icon: (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" />
@@ -130,6 +144,17 @@ export const navSections: { label: string; items: NavItem[] }[] = [
     label: "Operations",
     items: [
       {
+        href: "/expenses",
+        label: "Expenses",
+        roles: ["owner"],
+        icon: (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="M3 10h18M7 15h3" />
+          </svg>
+        ),
+      },
+      {
         href: "/inventory",
         label: "Inventory",
         icon: (
@@ -141,6 +166,7 @@ export const navSections: { label: string; items: NavItem[] }[] = [
       {
         href: "/staff",
         label: "Staff",
+        roles: ["owner"],
         icon: (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
@@ -160,7 +186,15 @@ export const navSections: { label: string; items: NavItem[] }[] = [
   },
 ];
 
-export function Sidebar({ taskDueCount }: { taskDueCount?: number } = {}) {
+export function Sidebar({
+  taskDueCount,
+  reservationRequestCount,
+  role,
+}: {
+  taskDueCount?: number | null;
+  reservationRequestCount?: number | null;
+  role: Role;
+}) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
 
@@ -200,27 +234,48 @@ export function Sidebar({ taskDueCount }: { taskDueCount?: number } = {}) {
       </div>
 
       <nav className="sidebar-nav" aria-label="Main navigation">
-        {navSections.map((section) => (
+        {navSections.map((section) => {
+          const visibleItems = section.items.filter((item) => !item.roles || item.roles.includes(role));
+          if (!visibleItems.length) return null;
+          return (
           <div key={section.label} className="nav-section">
             {!collapsed && (
               <span className="nav-section-label">{section.label}</span>
             )}
             <ul className="module-list">
-              {section.items.map((item) => {
+              {visibleItems.map((item) => {
                 const active = isActive(item.href);
-                const badge = item.href === "/tasks" && taskDueCount !== undefined ? taskDueCount : item.badge;
+                const hasTaskCount = item.href === "/tasks" && taskDueCount !== undefined;
+                const hasRequestCount = item.href === "/reservations" && reservationRequestCount !== undefined;
+                const count = hasTaskCount
+                  ? taskDueCount
+                  : hasRequestCount
+                    ? reservationRequestCount
+                    : undefined;
+                const badge = count ?? item.badge;
+                const showBadge = hasTaskCount || hasRequestCount
+                  ? count === null || (typeof count === "number" && count > 0)
+                  : typeof badge === "number" && badge > 0;
+                const collapsedLabel = collapsed && hasRequestCount
+                  ? reservationRequestCount === null
+                    ? "Requests, count unavailable"
+                    : `Requests, ${reservationRequestCount} pending`
+                  : collapsed && hasTaskCount && taskDueCount === null
+                    ? "Tasks, count unavailable"
+                    : undefined;
                 return (
                   <li key={item.label}>
                     <Link
                       href={item.href}
                       className={`module-link${active ? " active" : ""}`}
                       aria-current={active ? "page" : undefined}
+                      aria-label={collapsedLabel}
                       title={collapsed ? item.label : undefined}
                     >
                       <span className="module-icon">{item.icon}</span>
                       {!collapsed && <span className="module-label">{item.label}</span>}
-                      {!collapsed && badge && badge > 0 ? (
-                        <span className="nav-badge">{badge}</span>
+                      {!collapsed && showBadge ? (
+                        <span className="nav-badge">{count === null ? "!" : badge}</span>
                       ) : null}
                       {active && <span className="module-indicator" aria-hidden="true" />}
                     </Link>
@@ -229,7 +284,8 @@ export function Sidebar({ taskDueCount }: { taskDueCount?: number } = {}) {
               })}
             </ul>
           </div>
-        ))}
+          );
+        })}
       </nav>
 
       <div className="sidebar-footer">

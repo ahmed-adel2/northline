@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { navSections } from "@/components/internal/sidebar";
+import type { Role } from "@/lib/auth";
 
 const ALL = navSections.flatMap((s) => s.items);
 const icon = (href: string) => ALL.find((i) => i.href === href)?.icon;
@@ -14,7 +15,7 @@ const TABS = [
   { href: "/tasks", label: "Tasks" },
 ];
 
-export function MobileNav() {
+export function MobileNav({ role }: { role: Role }) {
   const path = usePathname();
   // The sheet is "open" only for the path it was opened on, so navigating closes it.
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -52,18 +53,22 @@ export function MobileNav() {
               <strong>All modules</strong>
               <button type="button" className="button button-secondary" onClick={() => setOpen(false)}>Close</button>
             </div>
-            {navSections.map((s) => (
+            {navSections.map((s) => {
+              const items = s.items.filter((item) => !item.roles || item.roles.includes(role));
+              if (!items.length) return null;
+              return (
               <section key={s.label}>
                 <h3>{s.label}</h3>
                 <ul>
-                  {s.items.map((i) => (
+                  {items.map((i) => (
                     <li key={i.href}>
                       <Link href={i.href} className={on(i.href) ? "on" : ""}>{i.icon}<span>{i.label}</span></Link>
                     </li>
                   ))}
                 </ul>
               </section>
-            ))}
+              );
+            })}
             <Link href="/" className="m-sheet-public">View public site</Link>
           </div>
         </div>

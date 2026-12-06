@@ -6,7 +6,7 @@ import { useState, useEffect } from "react";
 import { Show, UserButton, useUser, useOrganizationList } from "@clerk/nextjs";
 import { ArrowUpRight, BrandSymbol } from "@/components/icons";
 
-export function SiteHeader({ showPricelist, showLoyaltyPoints }: { showPricelist: boolean; showLoyaltyPoints: boolean }) {
+export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelist: boolean; showPatientAccount: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
@@ -22,7 +22,7 @@ export function SiteHeader({ showPricelist, showLoyaltyPoints }: { showPricelist
       (mem) => mem.role === "org:admin" || mem.role === "admin"
     )
   );
-  const showLoyaltyLink = showLoyaltyPoints && orgListLoaded && !isAdmin;
+  const showLoyaltyLink = showPatientAccount && orgListLoaded && !isAdmin;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -80,7 +80,7 @@ export function SiteHeader({ showPricelist, showLoyaltyPoints }: { showPricelist
                 aria-current={pathname === "/loyalty-points" ? "page" : undefined}
                 onClick={() => setMobileMenuOpen(false)}
               >
-                Loyalty Points
+                Patient account
               </Link>
             </li>
           </ul>
@@ -114,9 +114,9 @@ export function SiteHeader({ showPricelist, showLoyaltyPoints }: { showPricelist
               href="/loyalty-points"
               className="button button-header button-staff-badge"
               id="loyalty-points-button"
-              title="Open Loyalty Points"
+              title="Open patient account"
             >
-              <span>Loyalty Points</span>
+              <span>Patient account</span>
             </Link>
           )}
 

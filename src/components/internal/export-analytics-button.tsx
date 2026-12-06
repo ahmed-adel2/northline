@@ -27,17 +27,18 @@ export function ExportAnalyticsButton({
 
     const headers = [
       "Period",
-      "Revenue (EGP)",
-      "Collected (EGP)",
+      "Billed (EGP)",
+      "Patient paid (EGP)",
+      "Insurer approved (EGP)",
+      "Insurer reimbursed (EGP)",
       "Expenses (EGP)",
-      "Net Profit (EGP)",
-      "Collection Rate (%)",
+      "Net recorded cash after expenses (EGP)",
     ];
 
     const rows = buckets.map((b) => {
-      const net = b.collected - b.expenses;
-      const rate = b.revenue > 0 ? Math.round((b.collected / b.revenue) * 100) : 0;
-      return [b.label, b.revenue, b.collected, b.expenses, net, `${rate}%`];
+      const net = b.patientPaid + b.reimbursed - b.expenses;
+      const period = b.key === "undated" ? "Approval date not recorded" : b.label;
+      return [period, b.billed, b.patientPaid, b.approved, b.reimbursed, b.expenses, net];
     });
 
     downloadCsv(
