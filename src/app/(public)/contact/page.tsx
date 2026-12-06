@@ -1,7 +1,8 @@
-﻿import { and, gte, lte, notInArray } from "drizzle-orm";
-import { appointments, getDb } from "@/db";
+import { and, asc, eq, gt, gte, lte, notInArray, or } from "drizzle-orm";
+import { appointmentReservations, appointments, getDb } from "@/db";
 import { addDays } from "@/lib/format";
 import { getPublicClinicSettings, type OpeningHour } from "@/lib/public-clinic-settings";
+import { getCurrentPatientAccount } from "@/lib/patient-account";
 import { ContactClient, type ContactAvailabilityDay } from "./contact-client";
 
 export const dynamic = "force-dynamic";
@@ -72,24 +73,72 @@ function makeAvailability(
 }
 
 export default async function ContactPage() {
-  const settings = await getPublicClinicSettings();
+  const [settings, account] = await Promise.all([
+    getPublicClinicSettings(),
+    getCurrentPatientAccount(),
+  ]);
   const today = getClinicNow();
   const lastDay = addDays(today.date, 13);
-  const busyAppointments = await getDb()
-    .select({ date: appointments.apptDate, start: appointments.startTime, end: appointments.endTime })
-    .from(appointments)
-    .where(and(
-      gte(appointments.apptDate, today.date),
-      lte(appointments.apptDate, lastDay),
-      notInArray(appointments.status, ["cancelled", "no-show"]),
-    ));
+  const db = getDb();
+  const [busyAppointments, pendingRequests, nextVisitRows] = await Promise.all([
+    db
+      .select({ date: appointments.apptDate, start: appointments.startTime, end: appointments.endTime })
+      .from(appointments)
+      .where(and(
+        gte(appointments.apptDate, today.date),
+        lte(appointments.apptDate, lastDay),
+        notInArray(appointments.status, ["cancelled", "no-show"]),
+      )),
+    db
+      .select({
+        date: appointmentReservations.requestedDate,
+        start: appointmentReservations.requestedTime,
+      })
+      .from(appointmentReservations)
+      .where(and(
+        eq(appointmentReservations.status, "pending"),
+        gte(appointmentReservations.requestedDate, today.date),
+        lte(appointmentReservations.requestedDate, lastDay),
+      )),
+    account.patient
+      ? db
+          .select({
+            id: appointments.id,
+            date: appointments.apptDate,
+            time: appointments.startTime,
+            cancellationRequestedAt: appointments.cancellationRequestedAt,
+          })
+          .from(appointments)
+          .where(and(
+            eq(appointments.patientId, account.patient.id),
+            eq(appointments.status, "confirmed"),
+            or(
+              gt(appointments.apptDate, today.date),
+              and(eq(appointments.apptDate, today.date), gt(appointments.startTime, timeFromMinutes(today.minute))),
+            ),
+          ))
+          .orderBy(asc(appointments.apptDate), asc(appointments.startTime))
+          .limit(1)
+      : Promise.resolve([]),
+  ]);
   const availability = makeAvailability(
     settings.openingHours,
-    busyAppointments.map((appointment) => ({
-      date: appointment.date,
-      start: appointment.start,
-      end: appointment.end,
-    })),
+    [
+      ...busyAppointments.map((appointment) => ({
+        date: appointment.date,
+        start: appointment.start,
+        end: appointment.end,
+      })),
+      ...pendingRequests.map((request) => {
+        const start = request.start.slice(0, 5);
+        const startMinute = minuteOfDay(start) ?? 0;
+        return {
+          date: request.date,
+          start,
+          end: timeFromMinutes(startMinute + SLOT_MINUTES),
+        };
+      }),
+    ],
     today.date,
     today.minute,
   );
@@ -100,6 +149,14 @@ export default async function ContactPage() {
       email={settings.email}
       address={settings.address}
       availability={availability}
+      signedIn={account.signedIn}
+      accountLinked={Boolean(account.patient)}
+      nextVisit={nextVisitRows[0] ? {
+        id: nextVisitRows[0].id,
+        date: nextVisitRows[0].date,
+        time: nextVisitRows[0].time.slice(0, 5),
+        cancellationPending: Boolean(nextVisitRows[0].cancellationRequestedAt),
+      } : null}
     />
   );
 }

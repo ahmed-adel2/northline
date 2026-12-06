@@ -220,7 +220,7 @@ export default function Pricelist() {
             </div>
             <div className="guarantee-copy">
               <strong>VAT & Fee Breakdown</strong>
-              <span>Standard 15% VAT detailed clearly</span>
+              <span>Standard 14% VAT detailed clearly</span>
             </div>
           </div>
 
@@ -348,7 +348,7 @@ export default function Pricelist() {
 
                       <td className="numeric col-price">
                         <span className="price-amount">{item.price}</span>
-                        <span className="price-vat-sub">+15% VAT applicable</span>
+                        <span className="price-vat-sub">+14% VAT applicable</span>
                       </td>
 
                       <td className="col-action">

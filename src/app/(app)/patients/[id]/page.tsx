@@ -2,9 +2,26 @@ import Link from "next/link";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/internal/confirm-button";
-import { appointments, clinicSettings, getDb, patients, staffMembers, tasks } from "@/db";
+import {
+  appointments,
+  clinicSettings,
+  clinicalNotes,
+  consentTemplates,
+  getDb,
+  invoices,
+  labOrders,
+  patientConsents,
+  patients,
+  staffMembers,
+  tasks,
+  toothFindingHistory,
+  treatmentPlanApprovals,
+  treatmentPlans,
+} from "@/db";
+import { PatientClinicalWorkspace } from "./patient-clinical-workspace";
+import { ClinicalNoteDeleteForm } from "./clinical-note-delete-form";
 import { can, getSession } from "@/lib/auth";
-import { fmtDate, fmtTime, parsePatientCode, patientCode, waLink } from "@/lib/format";
+import { fmtDate, fmtTime, formatCurrency, parsePatientCode, patientCode, waLink } from "@/lib/format";
 import { archivePatient } from "../actions";
 
 export default async function PatientDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -23,12 +40,174 @@ export default async function PatientDetail({ params }: { params: Promise<{ id: 
     .limit(1);
   const showLoyaltyPoints = settings?.loyaltyEnabled ?? true;
 
-  const [appts, openTasks] = await Promise.all([
-    db.select({ a: appointments, doctor: staffMembers.fullName })
-      .from(appointments).leftJoin(staffMembers, eq(appointments.doctorId, staffMembers.id))
-      .where(eq(appointments.patientId, p.id)).orderBy(desc(appointments.apptDate), asc(appointments.startTime)).limit(20),
-    db.select().from(tasks).where(and(eq(tasks.patientId, p.id), ne(tasks.status, "done"))).limit(10),
-  ]);
+  const appts = await db
+    .select({ a: appointments, doctor: staffMembers.fullName })
+    .from(appointments)
+    .leftJoin(staffMembers, eq(appointments.doctorId, staffMembers.id))
+    .where(eq(appointments.patientId, p.id))
+    .orderBy(desc(appointments.apptDate), asc(appointments.startTime))
+    .limit(20);
+
+  const openTasks = await db
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.patientId, p.id), ne(tasks.status, "done")))
+    .limit(10);
+
+  const notes = await db
+    .select({ note: clinicalNotes, authorName: staffMembers.fullName })
+    .from(clinicalNotes)
+    .leftJoin(staffMembers, eq(clinicalNotes.authorId, staffMembers.id))
+    .where(eq(clinicalNotes.patientId, p.id))
+    .orderBy(desc(clinicalNotes.createdAt))
+    .limit(20);
+
+  const templates = await db
+    .select({
+      id: consentTemplates.id,
+      familyId: consentTemplates.familyId,
+      version: consentTemplates.version,
+      title: consentTemplates.title,
+    })
+    .from(consentTemplates)
+    .where(eq(consentTemplates.isActive, true))
+    .orderBy(asc(consentTemplates.title))
+    .limit(50);
+
+  const consentRows = await db
+    .select({
+      consent: {
+        id: patientConsents.id,
+        titleSnapshot: patientConsents.titleSnapshot,
+        templateVersion: patientConsents.templateVersion,
+        signerName: patientConsents.signerName,
+        signerType: patientConsents.signerType,
+        signerRelationship: patientConsents.signerRelationship,
+        evidenceMethod: patientConsents.evidenceMethod,
+        signedAt: patientConsents.signedAt,
+      },
+      witnessName: staffMembers.fullName,
+    })
+    .from(patientConsents)
+    .leftJoin(staffMembers, eq(patientConsents.witnessedBy, staffMembers.id))
+    .where(eq(patientConsents.patientId, p.id))
+    .orderBy(desc(patientConsents.signedAt))
+    .limit(20);
+
+  const plans = await db
+    .select({
+      id: treatmentPlans.id,
+      planNo: treatmentPlans.planNo,
+      status: treatmentPlans.status,
+      totalAmount: treatmentPlans.totalAmount,
+    })
+    .from(treatmentPlans)
+    .where(eq(treatmentPlans.patientId, p.id))
+    .orderBy(desc(treatmentPlans.createdAt))
+    .limit(20);
+
+  const approvalRows = await db
+    .select({
+      id: treatmentPlanApprovals.id,
+      version: treatmentPlanApprovals.version,
+      signerName: treatmentPlanApprovals.signerName,
+      signerType: treatmentPlanApprovals.signerType,
+      signerRelationship: treatmentPlanApprovals.signerRelationship,
+      signedAt: treatmentPlanApprovals.signedAt,
+      planNo: treatmentPlans.planNo,
+      witnessName: staffMembers.fullName,
+    })
+    .from(treatmentPlanApprovals)
+    .innerJoin(treatmentPlans, eq(treatmentPlanApprovals.planId, treatmentPlans.id))
+    .leftJoin(staffMembers, eq(treatmentPlanApprovals.witnessedBy, staffMembers.id))
+    .where(eq(treatmentPlanApprovals.patientId, p.id))
+    .orderBy(desc(treatmentPlanApprovals.signedAt))
+    .limit(20);
+
+  const toothChanges = await db
+    .select()
+    .from(toothFindingHistory)
+    .where(eq(toothFindingHistory.patientId, p.id))
+    .orderBy(desc(toothFindingHistory.createdAt))
+    .limit(20);
+
+  const labRows = await db
+    .select()
+    .from(labOrders)
+    .where(eq(labOrders.patientId, p.id))
+    .orderBy(desc(labOrders.createdAt))
+    .limit(20);
+
+  const invoiceRows = await db
+    .select()
+    .from(invoices)
+    .where(eq(invoices.patientId, p.id))
+    .orderBy(desc(invoices.issueDate))
+    .limit(20);
+
+  const timeline = [
+    ...appts.map(({ a, doctor }) => ({
+      id: `appointment-${a.id}`,
+      noteId: null,
+      kind: "Appointment",
+      title: a.procedure,
+      summary: `${fmtDate(a.apptDate)} · ${fmtTime(a.startTime)} · ${doctor ?? "Unassigned"} · ${a.status}`,
+      timestamp: new Date(`${a.apptDate}T${a.startTime}`).getTime(),
+      href: `/calendar/${a.id}`,
+    })),
+    ...notes.map(({ note, authorName }) => ({
+      id: `note-${note.id}`,
+      noteId: note.id,
+      kind: "Clinical note",
+      title: note.noteType.replace("-", " "),
+      summary: `${note.body.replace(/\s+/g, " ").slice(0, 220)}${note.body.length > 220 ? "…" : ""}${note.tooth ? ` · Tooth ${note.tooth}` : ""} · ${authorName ?? "clinic staff"}`,
+      timestamp: note.createdAt.getTime(),
+      href: undefined,
+    })),
+    ...approvalRows.map((approval) => ({
+      id: `approval-${approval.id}`,
+      noteId: null,
+      kind: "Plan approval",
+      title: `${approval.planNo} · version ${approval.version}`,
+      summary: `Recorded for ${approval.signerName}`,
+      timestamp: approval.signedAt.getTime(),
+      href: "/treatment-plans",
+    })),
+    ...toothChanges.map((change) => ({
+      id: `tooth-${change.id}`,
+      noteId: null,
+      kind: "Odontogram",
+      title: `Tooth ${change.tooth}`,
+      summary: `${change.previousStatus ?? "New finding"} → ${change.status}${change.notes ? ` · ${change.notes}` : ""}`,
+      timestamp: change.createdAt.getTime(),
+      href: "/clinical",
+    })),
+    ...labRows.map((lab) => ({
+      id: `lab-${lab.id}`,
+      noteId: null,
+      kind: "Lab order",
+      title: lab.orderNo,
+      summary: `${lab.workType} · ${lab.status} · ${fmtDate(lab.sentDate)}`,
+      timestamp: new Date(lab.sentDate).getTime(),
+      href: "/labs",
+    })),
+    ...invoiceRows.map((invoice) => ({
+      id: `invoice-${invoice.id}`,
+      noteId: null,
+      kind: "Invoice",
+      title: invoice.invoiceNo,
+      summary: `${invoice.status} · ${formatCurrency(Number(invoice.paid))} paid of ${formatCurrency(Number(invoice.total))}`,
+      timestamp: new Date(invoice.issueDate).getTime(),
+      href: "/invoices",
+    })),
+  ].sort((a, b) => b.timestamp - a.timestamp).slice(0, 40);
+  const visibleNoteIds = new Set(notes.slice(0, 3).map(({ note }) => note.id));
+  const visibleTimeline = timeline.filter((item) => item.noteId === null || visibleNoteIds.has(item.noteId));
+  const olderTimelineNotes = timeline.filter((item) => item.noteId !== null && !visibleNoteIds.has(item.noteId));
+  const canWriteClinical = can(session.role, "clinical:write");
+  const hasClinicalSafetyInformation = Boolean(
+    p.allergies.length || p.medicalHistory || p.currentMedications,
+  );
 
   return (
     <div className="patient-profile-wrap">
@@ -87,14 +266,17 @@ export default async function PatientDetail({ params }: { params: Promise<{ id: 
         </Link>
       </div>
 
-      {p.allergies.length > 0 && (
-        <div className="alert alert-warning" role="note" style={{ marginBottom: "1rem" }}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18" aria-hidden="true">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-          </svg>
-          <span><strong>Medical Alert / Allergies:</strong> {p.allergies.join(", ")}</span>
-        </div>
-      )}
+      <section
+        className={`patient-safety-summary${hasClinicalSafetyInformation ? " patient-safety-summary-alert" : ""}`}
+        aria-labelledby="patient-safety-title"
+      >
+        <h2 id="patient-safety-title">Clinical safety information</h2>
+        <dl>
+          <div><dt>Allergies</dt><dd>{p.allergies.length ? p.allergies.join(", ") : "Not recorded"}</dd></div>
+          <div><dt>Medical history</dt><dd>{p.medicalHistory || "Not recorded"}</dd></div>
+          <div><dt>Current medications</dt><dd>{p.currentMedications || "Not recorded"}</dd></div>
+        </dl>
+      </section>
 
       {/* Patient Profile Facts */}
       <section className="card" style={{ padding: "1.25rem 1.5rem" }}>
@@ -111,9 +293,21 @@ export default async function PatientDetail({ params }: { params: Promise<{ id: 
             <div><dt>Loyalty points</dt><dd><span className="amount-tag">{p.loyaltyPoints} pts</span></dd></div>
           )}
           <div style={{ gridColumn: "1 / -1" }}><dt>Address</dt><dd>{p.address ?? "—"}</dd></div>
-          <div style={{ gridColumn: "1 / -1" }}><dt>Clinical Notes</dt><dd>{p.notes ?? "—"}</dd></div>
+          <div style={{ gridColumn: "1 / -1" }}><dt>Administrative notes</dt><dd>{p.notes ?? "—"}</dd></div>
         </dl>
       </section>
+
+      <PatientClinicalWorkspace
+        patientId={p.id}
+        notes={notes}
+        appointments={appts.map(({ a }) => ({ id: a.id, procedure: a.procedure, apptDate: a.apptDate }))}
+        templates={templates}
+        consents={consentRows.map(({ consent, witnessName }) => ({ ...consent, witnessName }))}
+        plans={plans}
+        approvals={approvalRows}
+        canWriteClinical={canWriteClinical}
+        canWritePlans={can(session.role, "treatment_plans:write")}
+      />
 
       {/* Appointment History */}
       <section className="card" style={{ padding: "1.25rem 1.5rem" }}>
@@ -173,6 +367,71 @@ export default async function PatientDetail({ params }: { params: Promise<{ id: 
             <span style={{ fontSize: "0.78rem", color: "var(--clinic-muted)", display: "block", marginTop: "0.25rem" }}>Inspect FDI tooth findings, crowns, and implants</span>
           </Link>
         </div>
+      </section>
+
+      <section className="card patient-timeline" aria-labelledby="patient-timeline-title">
+        <div className="patient-timeline-heading">
+          <div>
+            <h2 id="patient-timeline-title">Patient timeline</h2>
+            <p>Recent visits, clinical records, laboratory work, and billing activity.</p>
+          </div>
+          <span>{timeline.length} recent record{timeline.length === 1 ? "" : "s"}</span>
+        </div>
+        {timeline.length === 0 ? (
+          <p className="m-empty">No linked patient activity has been recorded yet.</p>
+        ) : (
+          <ol className="patient-timeline-list">
+            {visibleTimeline.map((item) => (
+              <li key={item.id}>
+                <time dateTime={new Date(item.timestamp).toISOString()}>
+                  {new Date(item.timestamp).toLocaleString()}
+                </time>
+                <div className="patient-timeline-entry">
+                  <div className="patient-timeline-entry-content">
+                    <span>{item.kind}</span>
+                    <strong>{item.href ? <Link href={item.href}>{item.title}</Link> : item.title}</strong>
+                    <p>{item.summary}</p>
+                  </div>
+                  {item.noteId && canWriteClinical && (
+                    <ClinicalNoteDeleteForm
+                      patientId={p.id}
+                      noteId={item.noteId}
+                      noteDescription={`${item.title} clinical note`}
+                    />
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+        {olderTimelineNotes.length > 0 && (
+          <details className="patient-notes-more">
+            <summary>Show {olderTimelineNotes.length} older clinical notes</summary>
+            <ol className="patient-timeline-list">
+              {olderTimelineNotes.map((item) => (
+                <li key={item.id}>
+                  <time dateTime={new Date(item.timestamp).toISOString()}>
+                    {new Date(item.timestamp).toLocaleString()}
+                  </time>
+                  <div className="patient-timeline-entry">
+                    <div className="patient-timeline-entry-content">
+                      <span>{item.kind}</span>
+                      <strong>{item.title}</strong>
+                      <p>{item.summary}</p>
+                    </div>
+                    {canWriteClinical && item.noteId && (
+                      <ClinicalNoteDeleteForm
+                        patientId={p.id}
+                        noteId={item.noteId}
+                        noteDescription={`${item.title} clinical note`}
+                      />
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
       </section>
 
       {can(session.role, "patients:archive") && !p.archivedAt && (

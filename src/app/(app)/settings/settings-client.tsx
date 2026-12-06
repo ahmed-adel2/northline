@@ -1,14 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { updateClinicSettings, toggleClinicIntegration, updateOpeningHours, setPublicPricelistAvailability, setLoyaltyAvailability } from "./actions";
-
-interface IntegrationItem {
-  name: string;
-  status: "connected" | "not-connected";
-  icon: string;
-  description: string;
-}
+import { updateClinicSettings, updateOpeningHours, setPublicPricelistAvailability, setLoyaltyAvailability } from "./actions";
 
 interface OpeningHour {
   day: string;
@@ -28,7 +21,6 @@ interface SettingsClientProps {
     publicPricelist: boolean | null;
     loyaltyEnabled: boolean;
     openingHours: OpeningHour[];
-    integrations: IntegrationItem[];
   };
 }
 
@@ -39,7 +31,6 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
   const [phone, setPhone] = useState(initialSettings.phone || "+20 2 2222 3333");
   const [email, setEmail] = useState(initialSettings.email || "hello@northline.clinic");
   const [taxId, setTaxId] = useState(initialSettings.taxId || "310122393500003");
-  const [integrations, setIntegrations] = useState<IntegrationItem[]>(initialSettings.integrations || []);
   const [openingHours, setOpeningHours] = useState<OpeningHour[]>(initialSettings.openingHours);
   const [openingHoursSaving, setOpeningHoursSaving] = useState(false);
   const [publicPricelist, setPublicPricelist] = useState(initialSettings.publicPricelist ?? true);
@@ -72,22 +63,6 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
     }
   };
 
-  const handleToggleIntegration = async (name: string, currentStatus: "connected" | "not-connected") => {
-    const nextStatus = currentStatus === "connected" ? "not-connected" : "connected";
-    setIntegrations((prev) =>
-      prev.map((item) => (item.name === name ? { ...item, status: nextStatus } : item))
-    );
-    try {
-      await toggleClinicIntegration(name, nextStatus);
-    } catch {
-      // Revert on failure
-      setIntegrations((prev) =>
-        prev.map((item) => (item.name === name ? { ...item, status: currentStatus } : item))
-      );
-      alert("Failed to update integration in database");
-    }
-  };
-
   return (
     <div className="settings-wrap">
       <div className="page-header">
@@ -96,7 +71,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
             <span>Clinic Operating System</span>
           </div>
           <h1>Clinic Settings</h1>
-          <p className="page-header-sub">Practice profile, opening hours, public website availability, and integrations</p>
+          <p className="page-header-sub">Practice profile, opening hours, and public website availability</p>
         </div>
       </div>
 
@@ -273,40 +248,24 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
         <section className="card settings-section" style={{ gridColumn: "1 / -1" }}>
           <div className="card-header">
             <div>
-              <h2>Public website &amp; integrations</h2>
+              <h2>Public website</h2>
               <p style={{ margin: "0.2rem 0 0", fontSize: "0.82rem", color: "var(--clinic-muted)" }}>
-                Control public Pricelist visibility, patient loyalty access, and connected clinic services.
+                Control public Pricelist visibility and patient loyalty access.
               </p>
             </div>
           </div>
           <div className="settings-body">
-            <div className="integration-list">
-              {integrations.map((item) => (
-                <div key={item.name} className="integration-row">
-                  <span className="int-icon">{item.icon}</span>
-                  <div className="int-info">
-                    <span className="int-name">{item.name}</span>
-                    <span className="int-desc">{item.description}</span>
-                  </div>
-                  <button
-                    type="button"
-                    className={`toggle-switch ${item.status === "connected" ? "toggle-on" : ""}`}
-                    onClick={() => handleToggleIntegration(item.name, item.status)}
-                    title={`Click to ${item.status === "connected" ? "disconnect" : "connect"}`}
-                    aria-label={`Toggle ${item.name}`}
-                  />
-                </div>
-              ))}
-              <div className="integration-row">
-                <span className="int-icon" aria-hidden="true">
+            <div className="settings-option-list">
+              <div className="settings-option-row">
+                <span className="settings-option-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none">
                     <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.7" />
                     <path d="M3.8 12h16.4M12 3.5c2.2 2.3 3.3 5.1 3.3 8.5s-1.1 6.2-3.3 8.5c-2.2-2.3-3.3-5.1-3.3-8.5s1.1-6.2 3.3-8.5Z" stroke="currentColor" strokeWidth="1.5" />
                   </svg>
                 </span>
-                <div className="int-info">
-                  <span className="int-name">Public Pricelist</span>
-                  <span className="int-desc">Let visitors view treatment prices on the public website.</span>
+                <div className="settings-option-info">
+                  <span className="settings-option-name">Public Pricelist</span>
+                  <span className="settings-option-description">Let visitors view treatment prices on the public website.</span>
                 </div>
                 <button
                   type="button"
@@ -331,15 +290,15 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                   }}
                 />
               </div>
-              <div className="integration-row">
-                <span className="int-icon" aria-hidden="true">
+              <div className="settings-option-row">
+                <span className="settings-option-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none">
                     <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
                   </svg>
                 </span>
-                <div className="int-info">
-                  <span className="int-name">Patient loyalty points</span>
-                  <span className="int-desc">Show eligible patients their points and Loyalty Points page.</span>
+                <div className="settings-option-info">
+                  <span className="settings-option-name">Patient loyalty points</span>
+                  <span className="settings-option-description">Show eligible patients their points and Loyalty Points page.</span>
                 </div>
                 <button
                   type="button"

@@ -1,24 +1,44 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { getDb, invoices, patients } from "@/db";
+import { getDb, invoices, patients, staffMembers } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
 import { str, opt } from "@/lib/form";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const DOCTOR_ROLES = ["dentist", "owner"] as const;
+
 export async function createInvoice(formData: FormData) {
   const s = await requirePerm("invoices:write");
   const patientId = str(formData, "patientId");
+  const doctorId = opt(formData, "doctorId");
   const subtotal = parseFloat(str(formData, "subtotal")) || 0;
+  const vatSelection = formData.get("includeVat");
   const dueDate = str(formData, "dueDate");
   const insurance = opt(formData, "insurance");
   const notes = opt(formData, "notes");
 
-  const tax = Math.round(subtotal * 0.14);
+  if (vatSelection !== null && vatSelection !== "true" && vatSelection !== "false") {
+    return { ok: false, error: "Choose whether VAT applies to this invoice." };
+  }
+  const tax = vatSelection !== "false" ? Math.round(subtotal * 0.14) : 0;
   const total = subtotal + tax;
 
   const db = getDb();
+  if (doctorId) {
+    if (!UUID.test(doctorId)) return { ok: false, error: "Select a valid treating doctor." };
+    const [doctor] = await db.select({ id: staffMembers.id }).from(staffMembers)
+      .where(and(
+        eq(staffMembers.id, doctorId),
+        inArray(staffMembers.role, DOCTOR_ROLES),
+        eq(staffMembers.active, true),
+      ))
+      .limit(1);
+    if (!doctor) return { ok: false, error: "Select an active doctor on file." };
+  }
+
   let patientName = "Patient";
   if (patientId) {
     const [p] = await db.select().from(patients).where(eq(patients.id, patientId)).limit(1);
@@ -37,6 +57,7 @@ export async function createInvoice(formData: FormData) {
       invoiceNo,
       patientId: patientId || null,
       patientName,
+      doctorId,
       status: "issued",
       issueDate,
       dueDate,
@@ -55,6 +76,7 @@ export async function createInvoice(formData: FormData) {
   await logAudit(s, { action: "create", entity: "invoice", entityId: created.id, after: created });
   revalidatePath("/invoices");
   revalidatePath("/analytics");
+  revalidatePath("/staff");
   return { ok: true, data: created };
 }
 
@@ -104,6 +126,7 @@ export async function updateInvoice(invoiceId: string, formData: FormData) {
   if (!invoice) return { ok: false, error: "Invoice not found" };
 
   const patientId = str(formData, "patientId");
+  const doctorId = opt(formData, "doctorId");
   const invoiceNo = str(formData, "invoiceNo");
   const issueDate = str(formData, "issueDate");
   const dueDate = str(formData, "dueDate");
@@ -124,6 +147,18 @@ export async function updateInvoice(invoiceId: string, formData: FormData) {
   }
   if (!statuses.includes(status)) return { ok: false, error: "Choose a valid invoice status." };
 
+  if (doctorId) {
+    if (!UUID.test(doctorId)) return { ok: false, error: "Select a valid treating doctor." };
+    const [doctor] = await db.select({ id: staffMembers.id }).from(staffMembers)
+      .where(and(
+        eq(staffMembers.id, doctorId),
+        inArray(staffMembers.role, DOCTOR_ROLES),
+        invoice.doctorId === doctorId ? undefined : eq(staffMembers.active, true),
+      ))
+      .limit(1);
+    if (!doctor) return { ok: false, error: "Select an active doctor on file." };
+  }
+
   const [patient] = patientId
     ? await db.select({ id: patients.id, name: patients.fullName }).from(patients).where(eq(patients.id, patientId)).limit(1)
     : [];
@@ -138,6 +173,7 @@ export async function updateInvoice(invoiceId: string, formData: FormData) {
     invoiceNo,
     patientId: patientId || null,
     patientName: patient?.name ?? invoice.patientName,
+    doctorId,
     issueDate,
     dueDate,
     subtotal: String(subtotal),
@@ -155,6 +191,7 @@ export async function updateInvoice(invoiceId: string, formData: FormData) {
   await logAudit(s, { action: "update", entity: "invoice", entityId: invoiceId, before: invoice, after: updated });
   revalidatePath("/invoices");
   revalidatePath("/analytics");
+  revalidatePath("/staff");
   return { ok: true, data: updated };
 }
 

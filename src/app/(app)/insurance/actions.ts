@@ -1,25 +1,37 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { getDb, insuranceClaims, patients } from "@/db";
+import { getDb, insuranceClaims, insuranceReimbursements, patients } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
-import { str, opt } from "@/lib/form";
+import { isDate, str, opt } from "@/lib/form";
+import { todayISO } from "@/lib/format";
 
 export async function createInsuranceClaim(formData: FormData) {
   const s = await requirePerm("invoices:write");
   const patientId = str(formData, "patientId");
   const insurance = str(formData, "insurance");
   const memberId = opt(formData, "memberId");
-  const amount = parseFloat(str(formData, "amount")) || 0;
+  const amountText = str(formData, "amount");
+  const amount = Number(amountText);
   const notes = opt(formData, "notes");
+  if (!insurance || insurance.length > 120) {
+    return { ok: false, error: "Enter an insurance provider name up to 120 characters." };
+  }
+  if (!/^\d+(?:\.\d{1,2})?$/.test(amountText) || !Number.isFinite(amount) || amount <= 0 || amount > 1000000000) {
+    return { ok: false, error: "Enter a claim amount greater than zero with no more than two decimal places." };
+  }
+  if ((memberId && memberId.length > 100) || (notes && notes.length > 1000)) {
+    return { ok: false, error: "Member ID or notes exceed the allowed length." };
+  }
 
   const db = getDb();
   let patientName = "Patient";
   if (patientId) {
     const [p] = await db.select().from(patients).where(eq(patients.id, patientId)).limit(1);
-    if (p) patientName = p.fullName;
+    if (!p) return { ok: false, error: "Select a patient on file." };
+    patientName = p.fullName;
   }
 
   const claimNo = `CLM-${String(Date.now()).slice(-4)}`;
@@ -52,12 +64,17 @@ export async function approveInsuranceClaim(claimId: string) {
 
   const [claim] = await db.select().from(insuranceClaims).where(eq(insuranceClaims.id, claimId)).limit(1);
   if (!claim) return { ok: false, error: "Claim not found" };
+  if (claim.status === "approved" || claim.status === "rejected") {
+    return { ok: false, error: "This claim has already been resolved." };
+  }
+  if (Number(claim.amount) <= 0) return { ok: false, error: "A claim must have an amount greater than zero before approval." };
 
   const [updated] = await db
     .update(insuranceClaims)
     .set({
       status: "approved",
       approvedAmount: claim.amount,
+      approvedAt: new Date(),
       updatedAt: new Date(),
     })
     .where(eq(insuranceClaims.id, claimId))
@@ -102,7 +119,13 @@ export async function updateInsuranceClaim(claimId: string, formData: FormData) 
   if (approvedAmount !== null && (!Number.isFinite(approvedAmount) || approvedAmount < 0)) {
     return { ok: false, error: "Enter a valid approved amount of zero or more, or leave it blank." };
   }
+  if (approvedAmount !== null && approvedAmount > amountValue) {
+    return { ok: false, error: "The approved amount cannot exceed the submitted claim amount." };
+  }
   if (!allowedStatuses.includes(status)) return { ok: false, error: "Choose a valid claim status." };
+  if ((status === "approved" || status === "partial") && approvedAmount === null) {
+    return { ok: false, error: "Enter the approved amount before setting this claim to approved or partial." };
+  }
   if (submittedDate && !/^\d{4}-\d{2}-\d{2}$/.test(submittedDate)) {
     return { ok: false, error: "Enter a valid submitted date." };
   }
@@ -121,16 +144,96 @@ export async function updateInsuranceClaim(claimId: string, formData: FormData) 
     submittedDate,
     amount: String(amountValue),
     approvedAmount: approvedAmount === null ? null : String(approvedAmount),
+    approvedAt: status === "approved" || status === "partial"
+      ? claim.approvedAt ?? new Date()
+      : null,
     status,
     rejectionReason,
     notes,
     invoiceId,
     updatedAt: new Date(),
   };
-  const [updated] = await db.update(insuranceClaims).set(changes).where(eq(insuranceClaims.id, claimId)).returning();
+  const result = await db.transaction(async (tx) => {
+    const [lockedClaim] = await tx.select().from(insuranceClaims)
+      .where(eq(insuranceClaims.id, claimId)).for("update").limit(1);
+    if (!lockedClaim) return { error: "Claim not found." };
+    const [reimbursementTotal] = await tx.select({
+      amount: sql<string>`COALESCE(SUM(${insuranceReimbursements.amount}), 0)::numeric(12,2)::text`,
+    }).from(insuranceReimbursements)
+      .where(eq(insuranceReimbursements.claimId, claimId));
+    const alreadyReimbursed = Number(reimbursementTotal?.amount ?? 0);
+    if (alreadyReimbursed > 0 &&
+      ((status !== "approved" && status !== "partial") || approvedAmount === null || approvedAmount < alreadyReimbursed)) {
+      return { error: "The updated status and approved amount cannot be lower than reimbursements already recorded." };
+    }
+    const [updated] = await tx.update(insuranceClaims).set({
+      ...changes,
+      approvedAt: status === "approved" || status === "partial"
+        ? lockedClaim.approvedAt ?? new Date()
+        : null,
+    }).where(eq(insuranceClaims.id, claimId)).returning();
+    return { updated, before: lockedClaim };
+  });
+  if ("error" in result) return { ok: false, error: result.error };
 
-  await logAudit(s, { action: "update", entity: "insurance_claim", entityId: claimId, before: claim, after: updated });
+  await logAudit(s, { action: "update", entity: "insurance_claim", entityId: claimId, before: result.before, after: result.updated });
   revalidatePath("/insurance");
   revalidatePath("/analytics");
-  return { ok: true, data: updated };
+  return { ok: true, data: result.updated };
+}
+
+export async function recordInsuranceReimbursement(formData: FormData) {
+  const session = await requirePerm("finance:read");
+  const claimId = str(formData, "claimId");
+  const paidDate = str(formData, "paidDate");
+  const amount = Number(str(formData, "amount"));
+  const reference = opt(formData, "reference");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claimId)) {
+    return { ok: false, error: "Select a valid insurance claim." };
+  }
+  if (!isDate(paidDate) || paidDate > todayISO()) {
+    return { ok: false, error: "Enter a valid reimbursement date that is not in the future." };
+  }
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) {
+    return { ok: false, error: "Enter a reimbursement amount greater than zero." };
+  }
+  if (reference && reference.length > 100) return { ok: false, error: "The reference must be 100 characters or fewer." };
+
+  const result = await getDb().transaction(async (tx) => {
+    const [claim] = await tx.select().from(insuranceClaims)
+      .where(eq(insuranceClaims.id, claimId)).for("update").limit(1);
+    if (!claim) return { error: "Claim not found." };
+    if (!["approved", "partial"].includes(claim.status) || !claim.approvedAmount) {
+      return { error: "Record reimbursements only after the claim has an approved amount." };
+    }
+
+    const [alreadyPaid] = await tx.select({
+      amount: sql<string>`COALESCE(SUM(${insuranceReimbursements.amount}), 0)::numeric(12,2)::text`,
+    }).from(insuranceReimbursements)
+      .where(eq(insuranceReimbursements.claimId, claimId));
+    const remaining = Number(claim.approvedAmount) - Number(alreadyPaid?.amount ?? 0);
+    if (amount > remaining) {
+      return { error: `This reimbursement exceeds the approved amount. Remaining approved balance: ${remaining.toFixed(2)}.` };
+    }
+
+    const [created] = await tx.insert(insuranceReimbursements).values({
+      claimId,
+      paidDate,
+      amount: amount.toFixed(2),
+      reference,
+      recordedBy: session.staffId,
+    }).returning();
+    return { created };
+  });
+  if ("error" in result) return { ok: false, error: result.error };
+
+  await logAudit(session, {
+    action: "record_reimbursement",
+    entity: "insurance_reimbursement",
+    entityId: result.created.id,
+    after: result.created,
+  });
+  revalidatePath("/insurance");
+  revalidatePath("/analytics");
+  return { ok: true, data: result.created };
 }

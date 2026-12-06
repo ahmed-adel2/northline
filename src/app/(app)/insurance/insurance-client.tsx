@@ -1,25 +1,41 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { formatCurrency, fmtDate as formatDate } from "@/lib/format";
 import { ArrowUpRight } from "@/components/icons";
-import { createInsuranceClaim, approveInsuranceClaim, updateInsuranceClaim } from "./actions";
-import { InsuranceClaim } from "@/db";
+import { createInsuranceClaim, approveInsuranceClaim, recordInsuranceReimbursement, updateInsuranceClaim } from "./actions";
+import type { InsuranceClaim, InsuranceReimbursement } from "@/db";
 
 const CLAIM_FILTERS = ["All", "submitted", "approved", "partial", "rejected", "draft"];
+
+type ReimbursementRow = Pick<InsuranceReimbursement, "id" | "claimId" | "paidDate" | "amount" | "reference"> & {
+  claimNo: string;
+};
 
 export function InsuranceClient({
   initialClaims,
   patients,
+  initialReimbursements,
+  canManageReimbursements,
 }: {
   initialClaims: InsuranceClaim[];
   patients: Array<{ id: string; name: string }>;
+  initialReimbursements: ReimbursementRow[];
+  canManageReimbursements: boolean;
 }) {
+  const router = useRouter();
   const [claims, setClaims] = useState<InsuranceClaim[]>(initialClaims);
+  const [reimbursements, setReimbursements] = useState(initialReimbursements);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [newClaimError, setNewClaimError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [reimbursementError, setReimbursementError] = useState("");
+  const [reimbursementSaving, setReimbursementSaving] = useState(false);
+  const [reimbursementSuccess, setReimbursementSuccess] = useState("");
   const [editingClaim, setEditingClaim] = useState<InsuranceClaim | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState("");
@@ -50,7 +66,7 @@ export function InsuranceClient({
   }, [claims, search, statusFilter]);
 
   const approvedTotal = useMemo(
-    () => claims.filter((c) => c.status === "approved").reduce((s, c) => s + (parseFloat(c.approvedAmount || c.amount) || 0), 0),
+    () => claims.filter((c) => c.status === "approved" || c.status === "partial").reduce((s, c) => s + (parseFloat(c.approvedAmount ?? "0") || 0), 0),
     [claims]
   );
   const pendingTotal = useMemo(
@@ -61,10 +77,25 @@ export function InsuranceClient({
     () => claims.filter((c) => c.status === "rejected" || c.status === "draft").length,
     [claims]
   );
+  const reimbursedByClaim = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const reimbursement of reimbursements) {
+      totals.set(reimbursement.claimId, (totals.get(reimbursement.claimId) ?? 0) + Number(reimbursement.amount));
+    }
+    return totals;
+  }, [reimbursements]);
+  const eligibleClaims = useMemo(
+    () => claims.filter((claim) =>
+      (claim.status === "approved" || claim.status === "partial") &&
+      Number(claim.approvedAmount ?? 0) > (reimbursedByClaim.get(claim.id) ?? 0),
+    ),
+    [claims, reimbursedByClaim],
+  );
 
   const handleCreateClaim = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setNewClaimError("");
     const fd = new FormData();
     fd.append("patientId", newPatientId);
     fd.append("insurance", newInsurer);
@@ -74,28 +105,58 @@ export function InsuranceClient({
 
     try {
       const res = await createInsuranceClaim(fd);
-      if (res.ok && res.data) {
-        setClaims([res.data as InsuranceClaim, ...claims]);
-        setIsModalOpen(false);
-        setNewNotes("");
+      if (!res.ok || !res.data) {
+        setNewClaimError(res.error || "The claim could not be submitted.");
+        return;
       }
+      setClaims([res.data, ...claims]);
+      setIsModalOpen(false);
+      setNewNotes("");
     } catch (err) {
-      alert("Failed to submit claim: " + (err instanceof Error ? err.message : String(err)));
+      setNewClaimError(err instanceof Error ? err.message : "The claim could not be submitted.");
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleApproveClaim = async (claimId: string) => {
+    setActionError("");
     try {
       const res = await approveInsuranceClaim(claimId);
-      if (res.ok && res.data) {
-        setClaims((prev) =>
-          prev.map((c) => (c.id === claimId ? (res.data as InsuranceClaim) : c))
-        );
+      if (!res.ok || !res.data) {
+        setActionError(res.error || "The claim could not be marked approved.");
+        return;
       }
+      setClaims((prev) => prev.map((c) => (c.id === claimId ? res.data : c)));
     } catch (err) {
-      alert("Failed to approve claim: " + (err instanceof Error ? err.message : String(err)));
+      setActionError(err instanceof Error ? err.message : "The claim could not be marked approved.");
+    }
+  };
+
+  const handleRecordReimbursement = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setReimbursementSaving(true);
+    setReimbursementError("");
+    setReimbursementSuccess("");
+    try {
+      const result = await recordInsuranceReimbursement(new FormData(form));
+      if (!result.ok || !result.data) {
+        setReimbursementError(result.error || "The reimbursement could not be recorded.");
+        return;
+      }
+      const claim = claims.find((item) => item.id === result.data.claimId);
+      setReimbursements((current) => [
+        { ...result.data, claimNo: claim?.claimNo ?? "Claim" },
+        ...current,
+      ].slice(0, 100));
+      form.reset();
+      setReimbursementSuccess("Reimbursement recorded as received.");
+      router.refresh();
+    } catch (error) {
+      setReimbursementError(error instanceof Error ? error.message : "The reimbursement could not be recorded.");
+    } finally {
+      setReimbursementSaving(false);
     }
   };
 
@@ -145,7 +206,7 @@ export function InsuranceClient({
             <span>Third-Party Payers</span>
           </div>
           <h1>Insurance &amp; Claims</h1>
-          <p className="page-header-sub">{claims.length} claims on file · Pre-authorizations and electronic submissions synced to Supabase</p>
+          <p className="page-header-sub">{claims.length} claims on file · Claim status is recorded here; insurer submissions are not automated.</p>
         </div>
         <div className="header-actions">
           <button type="button" className="button button-primary" onClick={() => setIsModalOpen(true)}>
@@ -158,7 +219,7 @@ export function InsuranceClient({
       <div className="kpi-grid kpi-grid-4" style={{ marginBottom: "1.5rem" }}>
         {[
           { label: "Total Claims", value: String(claims.length), sub: "Submitted files", isDanger: false },
-          { label: "Approved Payouts", value: `EGP ${formatCurrency(approvedTotal)}`, sub: "Cleared funds", isDanger: false },
+          { label: "Approved claim amounts", value: `EGP ${formatCurrency(approvedTotal)}`, sub: "Approved amounts are not cash received", isDanger: false },
           { label: "Pending Adjudication", value: `EGP ${formatCurrency(pendingTotal)}`, sub: "Under insurer review", isDanger: false },
           { label: "Rejected / Drafts", value: String(rejectedCount), sub: "Needs revision", isDanger: rejectedCount > 0 },
         ].map((kpi) => (
@@ -171,6 +232,76 @@ export function InsuranceClient({
           </div>
         ))}
       </div>
+      {actionError && <p role="alert" className="m-error">{actionError}</p>}
+
+      {canManageReimbursements && (
+        <section className="card">
+          <div className="card-header">
+            <div>
+              <h2>Record insurer reimbursement</h2>
+              <p className="page-header-sub">Record money actually received. The total cannot exceed the claim&apos;s approved amount.</p>
+            </div>
+          </div>
+          <form onSubmit={handleRecordReimbursement} className="modal-body">
+            <div className="modal-grid-2">
+              <div className="modal-field">
+                <label htmlFor="reimbursement-claim">Approved claim</label>
+                <select id="reimbursement-claim" name="claimId" className="modal-select" required disabled={eligibleClaims.length === 0}>
+                  <option value="">Select a claim</option>
+                  {eligibleClaims.map((claim) => {
+                    const remaining = Number(claim.approvedAmount ?? 0) - (reimbursedByClaim.get(claim.id) ?? 0);
+                    return <option key={claim.id} value={claim.id}>{claim.claimNo} · {claim.patientName} · remaining EGP {formatCurrency(remaining)}</option>;
+                  })}
+                </select>
+              </div>
+              <div className="modal-field">
+                <label htmlFor="reimbursement-date">Received date</label>
+                <input id="reimbursement-date" name="paidDate" type="date" className="modal-input" defaultValue={new Date().toISOString().slice(0, 10)} required />
+              </div>
+              <div className="modal-field">
+                <label htmlFor="reimbursement-amount">Amount received (EGP)</label>
+                <input id="reimbursement-amount" name="amount" type="number" min="0.01" step="0.01" className="modal-input" required disabled={eligibleClaims.length === 0} />
+              </div>
+              <div className="modal-field">
+                <label htmlFor="reimbursement-reference">Payment reference (optional)</label>
+                <input id="reimbursement-reference" name="reference" maxLength={100} className="modal-input" />
+              </div>
+            </div>
+            {eligibleClaims.length === 0 && <p role="status">No approved claims have an outstanding reimbursement balance.</p>}
+            {reimbursementError && <p role="alert" className="m-error">{reimbursementError}</p>}
+            {reimbursementSuccess && <p role="status" className="m-success">{reimbursementSuccess}</p>}
+            <button type="submit" className="button button-primary" disabled={reimbursementSaving || eligibleClaims.length === 0}>
+              {reimbursementSaving ? "Recording…" : "Record received payment"}
+            </button>
+          </form>
+
+          <div className="table-wrap">
+            <table className="data-table" aria-label="Recent insurer reimbursements">
+              <thead>
+                <tr>
+                  <th scope="col">Received date</th>
+                  <th scope="col">Claim</th>
+                  <th scope="col">Reference</th>
+                  <th scope="col" style={{ textAlign: "right" }}>Amount received</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reimbursements.length === 0 ? (
+                  <tr><td colSpan={4}>No insurer reimbursements have been recorded.</td></tr>
+                ) : reimbursements.map((item) => (
+                  <tr key={item.id}>
+                    <td>{formatDate(item.paidDate)}</td>
+                    <td>{item.claimNo}</td>
+                    <td>{item.reference || "—"}</td>
+                    <td className="numeric" style={{ textAlign: "right" }}>EGP {formatCurrency(Number(item.amount))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="page-header-sub">Showing the latest {reimbursements.length} reimbursement records.</p>
+        </section>
+      )}
 
       {/* Filter Bar with Search and Chips */}
       <div className="filter-bar">
@@ -237,7 +368,7 @@ export function InsuranceClient({
                   >
                     Edit
                   </button>
-                  {c.status !== "approved" && (
+                  {!["approved", "partial", "rejected"].includes(c.status) && (
                     <button
                       type="button"
                       className="button button-primary mt-3"
@@ -261,7 +392,7 @@ export function InsuranceClient({
               <div className="modal-header-titles">
                 <span className="modal-category-badge">Direct Billing Adjudication</span>
                 <h2>Submit New Insurance Claim</h2>
-                <p>Register electronic pre-authorization or reimbursement claim file</p>
+                <p>Record a claim submitted to an insurer outside this application.</p>
               </div>
               <button
                 type="button"
@@ -274,6 +405,7 @@ export function InsuranceClient({
             </div>
             <form onSubmit={handleCreateClaim} style={{ display: "contents" }}>
               <div className="modal-body">
+                {newClaimError && <p role="alert" className="m-error">{newClaimError}</p>}
                 <div className="modal-field">
                   <label>
                     Select Patient

@@ -1,0 +1,178 @@
+"use client";
+
+import { useActionState } from "react";
+import type { FormState } from "@/lib/form";
+import { fmtDate, fmtTime } from "@/lib/format";
+import { confirmAppointmentReservation } from "@/app/(public)/contact/actions";
+import { declineAppointmentReservation, resolveCancellationRequest } from "./actions";
+
+type Reservation = {
+  id: string;
+  patientName: string;
+  phone: string;
+  visitReason: string;
+  notes: string | null;
+  requestedDate: string;
+  requestedTime: string;
+};
+
+type Cancellation = {
+  id: string;
+  patientName: string;
+  date: string;
+  time: string;
+  requestedAt: Date | null;
+};
+
+function ReservationCard({
+  reservation,
+  doctors,
+}: {
+  reservation: Reservation;
+  doctors: Array<{ id: string; fullName: string }>;
+}) {
+  const [confirmState, confirmAction, confirming] = useActionState<FormState, FormData>(
+    confirmAppointmentReservation,
+    { ok: false },
+  );
+  const [declineState, declineAction, declining] = useActionState<FormState, FormData>(
+    declineAppointmentReservation,
+    { ok: false },
+  );
+
+  return (
+    <article className="card" style={{ padding: "1.25rem", display: "grid", gap: "1rem" }}>
+      <div>
+        <h3 style={{ margin: 0 }}>{reservation.patientName}</h3>
+        <p style={{ margin: "0.35rem 0", color: "var(--clinic-muted)" }}>
+          {reservation.phone} · {fmtDate(reservation.requestedDate)} at {fmtTime(reservation.requestedTime)}
+        </p>
+        <p style={{ margin: "0.35rem 0" }}>Visit reason: {reservation.visitReason}</p>
+        {reservation.notes && <p style={{ margin: "0.35rem 0", whiteSpace: "pre-wrap" }}>Patient note: {reservation.notes}</p>}
+      </div>
+
+      <form action={confirmAction} style={{ display: "grid", gap: "0.75rem" }}>
+        <input type="hidden" name="reservationId" value={reservation.id} />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.75rem" }}>
+          <label>
+            Dentist
+            <select className="modal-select" name="doctorId" defaultValue="">
+              <option value="">Assign later</option>
+              {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.fullName}</option>)}
+            </select>
+          </label>
+          <label>
+            Room
+            <input className="modal-input" name="room" maxLength={60} placeholder="Optional" />
+          </label>
+          <label>
+            Appointment amount (EGP)
+            <input className="modal-input" name="amount" type="number" min="0" max="100000000" step="0.01" defaultValue="0" required />
+          </label>
+        </div>
+        {confirmState.error && <p className="m-error" role="alert">{confirmState.error}</p>}
+        <button className="button button-primary" type="submit" disabled={confirming}>
+          {confirming ? "Confirming…" : "Confirm appointment"}
+        </button>
+      </form>
+
+      <form action={declineAction} style={{ display: "grid", gap: "0.65rem" }}>
+        <input type="hidden" name="reservationId" value={reservation.id} />
+        <label>
+          Decline note (optional)
+          <input className="modal-input" name="reason" maxLength={300} placeholder="A brief reason for the patient" />
+        </label>
+        {declineState.error && <p className="m-error" role="alert">{declineState.error}</p>}
+        <button className="button button-secondary" type="submit" disabled={declining}>
+          {declining ? "Declining…" : "Decline request"}
+        </button>
+      </form>
+    </article>
+  );
+}
+
+function CancellationCard({ cancellation }: { cancellation: Cancellation }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    resolveCancellationRequest,
+    { ok: false },
+  );
+
+  return (
+    <article className="card" style={{ padding: "1.25rem", display: "grid", gap: "0.75rem" }}>
+      <div>
+        <h3 style={{ margin: 0 }}>{cancellation.patientName}</h3>
+        <p style={{ margin: "0.35rem 0", color: "var(--clinic-muted)" }}>
+          {fmtDate(cancellation.date)} at {fmtTime(cancellation.time)}
+        </p>
+      </div>
+      {state.error && <p className="m-error" role="alert">{state.error}</p>}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem" }}>
+        <form action={action}>
+          <input type="hidden" name="appointmentId" value={cancellation.id} />
+          <input type="hidden" name="resolution" value="approve" />
+          <button className="button button-primary" type="submit" disabled={pending}>
+            Approve cancellation
+          </button>
+        </form>
+        <form action={action}>
+          <input type="hidden" name="appointmentId" value={cancellation.id} />
+          <input type="hidden" name="resolution" value="decline" />
+          <button className="button button-secondary" type="submit" disabled={pending}>
+            Keep appointment
+          </button>
+        </form>
+      </div>
+    </article>
+  );
+}
+
+export function ReservationQueueClient({
+  reservations,
+  cancellations,
+  doctors,
+}: {
+  reservations: Reservation[];
+  cancellations: Cancellation[];
+  doctors: Array<{ id: string; fullName: string }>;
+}) {
+  return (
+    <div style={{ display: "grid", gap: "1.5rem" }}>
+      <div className="page-header">
+        <div>
+          <h1>Appointment requests</h1>
+          <p className="page-header-sub">Review patient requests and cancellation requests. Confirmations and decisions appear in the patient account only when the patient has opted in.</p>
+        </div>
+      </div>
+
+      <section aria-labelledby="pending-requests-title" style={{ display: "grid", gap: "0.85rem" }}>
+        <div className="card-header">
+          <h2 id="pending-requests-title">New booking requests <span className="badge">{reservations.length}</span></h2>
+        </div>
+        {reservations.length ? (
+          reservations.map((reservation) => (
+            <ReservationCard key={reservation.id} reservation={reservation} doctors={doctors} />
+          ))
+        ) : (
+          <div className="card" style={{ padding: "1.5rem" }}>
+            <p style={{ margin: 0 }}>No appointment requests are waiting for review.</p>
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="cancellation-requests-title" style={{ display: "grid", gap: "0.85rem" }}>
+        <div className="card-header">
+          <h2 id="cancellation-requests-title">Cancellation requests <span className="badge">{cancellations.length}</span></h2>
+        </div>
+        {cancellations.length ? (
+          cancellations.map((cancellation) => (
+            <CancellationCard key={cancellation.id} cancellation={cancellation} />
+          ))
+        ) : (
+          <div className="card" style={{ padding: "1.5rem" }}>
+            <p style={{ margin: 0 }}>No cancellation requests are waiting for review.</p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

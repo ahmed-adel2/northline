@@ -12,10 +12,12 @@ const STATUS_FILTERS = ["All", "issued", "paid", "partial", "overdue", "draft"];
 export function InvoicesClient({
   initialInvoices,
   patients,
+  doctors,
   clinicName,
 }: {
   initialInvoices: Invoice[];
   patients: Array<{ id: string; name: string }>;
+  doctors: Array<{ id: string; name: string; active: boolean }>;
   clinicName: string;
 }) {
   const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices);
@@ -30,14 +32,20 @@ export function InvoicesClient({
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState("");
-  const [editValues, setEditValues] = useState({ patientId: "", invoiceNo: "", issueDate: "", dueDate: "", subtotal: "", discount: "", tax: "", status: "issued", insurance: "", insuranceClaim: "", notes: "" });
+  const [editValues, setEditValues] = useState({ patientId: "", doctorId: "", invoiceNo: "", issueDate: "", dueDate: "", subtotal: "", discount: "", tax: "", status: "issued", insurance: "", insuranceClaim: "", notes: "" });
 
   // New invoice form state
   const [newPatientId, setNewPatientId] = useState(patients[0]?.id || "");
+  const [newDoctorId, setNewDoctorId] = useState("");
   const [newSubtotal, setNewSubtotal] = useState("500");
+  const [newIncludeVat, setNewIncludeVat] = useState(true);
   const [newDueDate, setNewDueDate] = useState("2026-12-15");
   const [newInsurance, setNewInsurance] = useState("");
   const [newNotes, setNewNotes] = useState("");
+  const [createError, setCreateError] = useState("");
+  const newSubtotalAmount = Number(newSubtotal) || 0;
+  const newTaxAmount = newIncludeVat ? Math.round(newSubtotalAmount * 0.14) : 0;
+  const newInvoiceTotal = newSubtotalAmount + newTaxAmount;
 
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
@@ -80,6 +88,7 @@ export function InvoicesClient({
     const headers = [
       "Invoice ID",
       "Patient Name",
+      "Treating Doctor",
       "Issue Date",
       "Due Date",
       "Insurance",
@@ -93,6 +102,7 @@ export function InvoicesClient({
     const rows = filteredInvoices.map((inv) => [
       inv.invoiceNo,
       inv.patientName,
+      doctors.find((doctor) => doctor.id === inv.doctorId)?.name || "",
       inv.issueDate,
       inv.dueDate,
       inv.insurance || "",
@@ -114,9 +124,12 @@ export function InvoicesClient({
   const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setCreateError("");
     const fd = new FormData();
     fd.append("patientId", newPatientId);
+    fd.append("doctorId", newDoctorId);
     fd.append("subtotal", newSubtotal);
+    fd.append("includeVat", String(newIncludeVat));
     fd.append("dueDate", newDueDate);
     fd.append("insurance", newInsurance);
     fd.append("notes", newNotes);
@@ -126,7 +139,11 @@ export function InvoicesClient({
       if (res.ok && res.data) {
         setInvoices([res.data as Invoice, ...invoices]);
         setIsModalOpen(false);
+        setNewDoctorId("");
         setNewNotes("");
+        setNewIncludeVat(true);
+      } else {
+        setCreateError(res.error || "The invoice could not be created. Check the details and try again.");
       }
     } catch (err) {
       alert("Failed to create invoice: " + (err instanceof Error ? err.message : String(err)));
@@ -162,7 +179,7 @@ export function InvoicesClient({
   const openEditInvoice = (invoice: Invoice) => {
     setEditingInvoice(invoice);
     setEditError("");
-    setEditValues({ patientId: invoice.patientId ?? "", invoiceNo: invoice.invoiceNo, issueDate: invoice.issueDate, dueDate: invoice.dueDate, subtotal: invoice.subtotal, discount: invoice.discount, tax: invoice.tax, status: invoice.status, insurance: invoice.insurance ?? "", insuranceClaim: invoice.insuranceClaim ?? "", notes: invoice.notes ?? "" });
+    setEditValues({ patientId: invoice.patientId ?? "", doctorId: invoice.doctorId ?? "", invoiceNo: invoice.invoiceNo, issueDate: invoice.issueDate, dueDate: invoice.dueDate, subtotal: invoice.subtotal, discount: invoice.discount, tax: invoice.tax, status: invoice.status, insurance: invoice.insurance ?? "", insuranceClaim: invoice.insuranceClaim ?? "", notes: invoice.notes ?? "" });
   };
 
   const handleUpdateInvoice = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -207,14 +224,14 @@ export function InvoicesClient({
           </div>
           <h1>Invoices &amp; Payments</h1>
           <p className="page-header-sub">
-            VAT-compliant patient bills, collections, payment plans, and insurance claims synced to Supabase
+            Patient billing, collections, payment plans, and insurance claims, with optional VAT
           </p>
         </div>
         <div className="header-actions">
           <button type="button" className="button button-secondary" onClick={handleExportCSV}>
             <span>Export report to Excel / CSV</span>
           </button>
-          <button type="button" className="button button-primary" onClick={() => setIsModalOpen(true)}>
+          <button type="button" className="button button-primary" onClick={() => { setCreateError(""); setIsModalOpen(true); }}>
             <span>New invoice</span> <ArrowUpRight />
           </button>
         </div>
@@ -268,10 +285,11 @@ export function InvoicesClient({
             <tr>
               <th>Invoice #</th>
               <th>Patient</th>
+              <th>Treating doctor</th>
               <th>Issue date</th>
               <th>Due date</th>
               <th>Insurance</th>
-              <th>Total (incl. 14% VAT)</th>
+              <th>Invoice total</th>
               <th>Paid</th>
               <th>Balance</th>
               <th>Status</th>
@@ -283,6 +301,7 @@ export function InvoicesClient({
               <tr key={inv.id}>
                 <td data-label="Invoice #" style={{ fontWeight: 650, fontFamily: "var(--font-geist-mono)" }}>{inv.invoiceNo}</td>
                 <td data-label="Patient" style={{ fontWeight: 600 }}>{inv.patientName}</td>
+                <td data-label="Treating doctor">{doctors.find((doctor) => doctor.id === inv.doctorId)?.name ?? "—"}</td>
                 <td data-label="Issue date">{formatDate(inv.issueDate)}</td>
                 <td data-label="Due date">{formatDate(inv.dueDate)}</td>
                 <td data-label="Insurance">
@@ -292,7 +311,7 @@ export function InvoicesClient({
                     <span style={{ color: "var(--clinic-muted)" }}>—</span>
                   )}
                 </td>
-                <td data-label="Total (incl. 14% VAT)" style={{ fontFamily: "var(--font-geist-mono)", fontWeight: 600 }}>EGP {formatCurrency(parseFloat(inv.total) || 0)}</td>
+                <td data-label="Invoice total" style={{ fontFamily: "var(--font-geist-mono)", fontWeight: 600 }}>EGP {formatCurrency(parseFloat(inv.total) || 0)}</td>
                 <td data-label="Paid" style={{ fontFamily: "var(--font-geist-mono)", color: "var(--clinic-teal)", fontWeight: 600 }}>
                   EGP {formatCurrency(parseFloat(inv.paid) || 0)}
                 </td>
@@ -339,7 +358,7 @@ export function InvoicesClient({
               <div className="modal-header-titles">
                 <span className="modal-category-badge">Revenue &amp; Billing</span>
                 <h2>Generate New Invoice</h2>
-                <p>Issue an official clinical tax invoice with 14% VAT calculation</p>
+                <p>Create an invoice with optional 14% VAT</p>
               </div>
               <button
                 type="button"
@@ -369,11 +388,29 @@ export function InvoicesClient({
                   </select>
                 </div>
 
+                <div className="modal-field">
+                  <label htmlFor="new-invoice-doctor">
+                    Treating doctor
+                    <span className="modal-field-hint">Optional · used for commission analytics and payroll</span>
+                  </label>
+                  <select
+                    id="new-invoice-doctor"
+                    value={newDoctorId}
+                    onChange={(e) => setNewDoctorId(e.target.value)}
+                    className="modal-select"
+                  >
+                    <option value="">Not assigned</option>
+                    {doctors.filter((doctor) => doctor.active).map((doctor) => (
+                      <option key={doctor.id} value={doctor.id}>{doctor.name}</option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className="modal-grid-2">
                   <div className="modal-field">
                     <label>
                       Subtotal (EGP)
-                      <span className="modal-field-hint">Before 14% VAT</span>
+                      <span className="modal-field-hint">Before VAT</span>
                     </label>
                     <input
                       type="number"
@@ -402,8 +439,23 @@ export function InvoicesClient({
 
                 <div className="modal-info-banner">
                   <span>
-                    Gross Preview: <strong>EGP {formatCurrency(parseFloat(newSubtotal) || 0)}</strong> + 14% VAT (<strong>EGP {formatCurrency((parseFloat(newSubtotal) || 0) * 0.14)}</strong>) = Total <strong>EGP {formatCurrency((parseFloat(newSubtotal) || 0) * 1.14)}</strong>
+                    Invoice preview: Subtotal <strong>EGP {formatCurrency(newSubtotalAmount)}</strong>
+                    {newIncludeVat
+                      ? <> + {14}% VAT (<strong>EGP {formatCurrency(newTaxAmount)}</strong>)</>
+                      : " · VAT not applied"}
+                    {" "} = Total <strong>EGP {formatCurrency(newInvoiceTotal)}</strong>
                   </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={newIncludeVat}
+                    aria-label={`Add ${14}% VAT`}
+                    className="modal-vat-switch"
+                    onClick={() => setNewIncludeVat((current) => !current)}
+                  >
+                    <span aria-hidden="true">{14}% VAT</span>
+                    <span aria-hidden="true" className={`toggle-switch ${newIncludeVat ? "toggle-on" : ""}`} />
+                  </button>
                 </div>
 
                 <div className="modal-field">
@@ -433,6 +485,7 @@ export function InvoicesClient({
                     placeholder="InstaPay transfer reference, installment breakdown, or discount note..."
                   />
                 </div>
+                {createError && <p role="alert" style={{ color: "var(--clinic-danger)", margin: 0 }}>{createError}</p>}
               </div>
 
               <div className="modal-footer">
@@ -533,6 +586,10 @@ export function InvoicesClient({
                   {editingInvoice.patientId && !patients.some((patient) => patient.id === editingInvoice.patientId) && <option value={editingInvoice.patientId}>{editingInvoice.patientName} (archived)</option>}
                   {patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.name}</option>)}
                 </select></div>
+                <div className="modal-field"><label htmlFor="edit-invoice-doctor">Treating doctor <span className="modal-field-hint">Optional · used for commission analytics and payroll</span></label><select id="edit-invoice-doctor" name="doctorId" className="modal-select" value={editValues.doctorId} onChange={(e) => setEditValues({ ...editValues, doctorId: e.target.value })}>
+                  <option value="">Not assigned</option>
+                  {doctors.filter((doctor) => doctor.active || doctor.id === editValues.doctorId).map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name}{doctor.active ? "" : " (inactive)"}</option>)}
+                </select></div>
                 <div className="modal-grid-2">
                   <div className="modal-field"><label htmlFor="edit-invoice-no">Invoice number</label><input id="edit-invoice-no" name="invoiceNo" required className="modal-input" value={editValues.invoiceNo} onChange={(e) => setEditValues({ ...editValues, invoiceNo: e.target.value })} /></div>
                   <div className="modal-field"><label htmlFor="edit-invoice-status">Status</label><select id="edit-invoice-status" name="status" className="modal-select" value={editValues.status} onChange={(e) => setEditValues({ ...editValues, status: e.target.value })}>{[...new Set(["draft", "issued", "partial", "paid", "overdue", editValues.status])].map((status) => <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>)}</select></div>
@@ -570,7 +627,7 @@ export function InvoicesClient({
             <div className="invoice-print-number"><span>Invoice number</span><strong>{printingInvoice.invoiceNo}</strong><span className={`badge badge-inv-${printingInvoice.status}`}>{printingInvoice.status}</span></div>
           </header>
           <section className="invoice-print-grid">
-            <div><h2>Bill to</h2><p>{printingInvoice.patientName}</p><p>{printingInvoice.patientId || "Patient record not linked"}</p></div>
+            <div><h2>Bill to</h2><p>{printingInvoice.patientName}</p><p>{printingInvoice.patientId || "Patient record not linked"}</p><p>Treating doctor: {doctors.find((doctor) => doctor.id === printingInvoice.doctorId)?.name || "Not assigned"}</p></div>
             <div><h2>Invoice dates</h2><p>Issued: {formatDate(printingInvoice.issueDate)}</p><p>Due: {formatDate(printingInvoice.dueDate)}</p></div>
           </section>
           <section className="invoice-print-grid">

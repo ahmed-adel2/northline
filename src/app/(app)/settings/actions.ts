@@ -8,15 +8,6 @@ import { requirePerm } from "@/lib/auth";
 import { str } from "@/lib/form";
 import type { OpeningHour } from "@/lib/public-clinic-settings";
 
-const supportedIntegrationNames = new Set(["Google Calendar", "Google Drive", "WhatsApp Business", "Resend (Email)", "Cloudflare R2"]);
-
-interface IntegrationItem {
-  name: string;
-  status: "connected" | "not-connected";
-  icon: string;
-  description: string;
-}
-
 export async function updateClinicSettings(formData: FormData) {
   const s = await requirePerm("settings:write");
   const clinicName = str(formData, "clinicName");
@@ -59,40 +50,6 @@ export async function updateClinicSettings(formData: FormData) {
       .returning();
     await logAudit(s, { action: "create", entity: "settings", entityId: updated.id, after: updated });
   }
-
-  revalidatePath("/settings");
-  revalidatePath("/", "layout");
-  revalidatePath("/contact");
-  return { ok: true };
-}
-
-export async function toggleClinicIntegration(name: string, nextStatus: "connected" | "not-connected") {
-  const s = await requirePerm("settings:write");
-  const db = getDb();
-  const [existing] = await db.select().from(clinicSettings).limit(1);
-  if (!existing) return { ok: false, error: "Settings not initialized" };
-
-  if (!supportedIntegrationNames.has(name)) throw new Error("Unsupported integration");
-  const currentIntegrations = ((existing.integrations as IntegrationItem[]) || []).filter((item) => supportedIntegrationNames.has(item.name));
-  const updatedIntegrations = currentIntegrations.map((item) =>
-    item.name === name ? { ...item, status: nextStatus } : item
-  );
-
-  await db
-    .update(clinicSettings)
-    .set({
-      integrations: updatedIntegrations,
-      updatedAt: new Date(),
-    })
-    .where(eq(clinicSettings.id, existing.id));
-
-  await logAudit(s, {
-    action: `integration:${name}:${nextStatus}`,
-    entity: "settings",
-    entityId: existing.id,
-    before: { name, status: nextStatus === "connected" ? "not-connected" : "connected" },
-    after: { name, status: nextStatus },
-  });
 
   revalidatePath("/settings");
   revalidatePath("/", "layout");

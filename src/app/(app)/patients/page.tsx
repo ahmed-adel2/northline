@@ -28,6 +28,10 @@ export default async function Patients({
     ? (sp.s as string)
     : "all";
   const page = Math.max(1, Number(sp.p) || 1);
+  const phoneDigits = /^[+\d\s()./-]+$/.test(q) ? q.replace(/\D/g, "") : "";
+  const normalizedPhoneMatch = phoneDigits
+    ? sql`regexp_replace(${patients.phone}, '[^0-9]', '', 'g') ilike ${`%${phoneDigits}%`}`
+    : undefined;
 
   const where = and(
     isNull(patients.archivedAt),
@@ -37,7 +41,9 @@ export default async function Patients({
     q
       ? or(
           ilike(patients.fullName, `%${q}%`),
+          ilike(patients.email, `%${q}%`),
           ilike(patients.phone, `%${q}%`),
+          normalizedPhoneMatch,
           ilike(patients.nationalId, `%${q}%`),
           sql`('P-' || lpad(${patients.patientNo}::text, 3, '0')) ilike ${`%${q}%`}`
         )
@@ -138,7 +144,7 @@ export default async function Patients({
               type="search"
               name="q"
               defaultValue={q}
-              placeholder="Search by name, phone, National ID, or code P-001…"
+              placeholder="Search by name, email, phone, National ID, or code P-001…"
               aria-label="Search patients"
               style={{ paddingLeft: "2.5rem" }}
             />

@@ -21,6 +21,8 @@ function read(f: FormData) {
     address: opt(f, "address"),
     bloodType: opt(f, "bloodType"),
     allergies,
+    medicalHistory: opt(f, "medicalHistory"),
+    currentMedications: opt(f, "currentMedications"),
     insuranceProvider: opt(f, "insuranceProvider"),
     insuranceMemberId: opt(f, "insuranceMemberId"),
     notes: opt(f, "notes"),
@@ -40,6 +42,8 @@ function validate(v: ReturnType<typeof read>): string | null {
   if (v.dob && (!isDate(v.dob) || v.dob > new Date().toISOString().slice(0, 10))) return "Date of birth is not valid.";
   if (v.email && !isEmail(v.email)) return "Email address is not valid.";
   if (v.gender && v.gender !== "male" && v.gender !== "female") return "Choose a gender from the list.";
+  if (v.medicalHistory && v.medicalHistory.length > 5000) return "Medical history must be 5,000 characters or fewer.";
+  if (v.currentMedications && v.currentMedications.length > 5000) return "Current medications must be 5,000 characters or fewer.";
   return null;
 }
 
@@ -55,7 +59,12 @@ export async function createPatient(_: FormState, f: FormData): Promise<FormStat
   if (dupe) return { ok: false, error: `A patient with this phone already exists (${patientCode(dupe.no)}).` };
 
   const [row] = await db.insert(patients).values(v).returning();
-  await logAudit(s, { action: "create", entity: "patient", entityId: row.id, after: row });
+  await logAudit(s, {
+    action: "create",
+    entity: "patient",
+    entityId: row.id,
+    after: { patientNo: row.patientNo },
+  });
   revalidatePath("/patients");
   redirect(`/patients/${patientCode(row.patientNo)}`);
 }
@@ -77,7 +86,13 @@ export async function updatePatient(code: string, _: FormState, f: FormData): Pr
   if (!before) return { ok: false, error: "Patient not found." };
   const [after] = await db.update(patients).set({ ...v, loyaltyPoints, updatedAt: new Date() })
     .where(eq(patients.patientNo, no)).returning();
-  await logAudit(s, { action: "update", entity: "patient", entityId: after.id, before, after });
+  await logAudit(s, {
+    action: "update",
+    entity: "patient",
+    entityId: after.id,
+    before: { patientNo: before.patientNo },
+    after: { patientNo: after.patientNo, fieldsUpdated: Object.keys(v) },
+  });
   revalidatePath("/patients");
   revalidatePath(`/patients/${code}`);
   revalidatePath("/loyalty-points");

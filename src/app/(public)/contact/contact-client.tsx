@@ -1,17 +1,17 @@
 ﻿"use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import Link from "next/link";
 import "@/app/home.css";
 import { PageHeroVisual } from "@/components/public/page-hero-visual";
 import {
   ArrowUpRight as BaseArrowUpRight,
-  FacebookIcon,
-  InstagramIcon,
-  LinkedInIcon,
   WhatsAppIcon as BaseWhatsAppIcon,
 } from "@/components/icons";
 import { googleMapsSearchUrl } from "@/lib/google-maps";
 import { waLink } from "@/lib/format";
+import { cancelVisit, createAppointmentReservation } from "./actions";
+import type { CancelVisitState } from "./actions";
 
 export type ContactAvailabilityDay = {
   date: string;
@@ -82,6 +82,14 @@ function formatDate(date: string) {
   });
 }
 
+function getCalendarDateParts(date: string) {
+  const parsedDate = new Date(`${date}T12:00:00Z`);
+  return {
+    month: parsedDate.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }),
+    day: parsedDate.getUTCDate(),
+  };
+}
+
 function formatTime(time: string) {
   return new Date(`2000-01-01T${time}:00Z`).toLocaleTimeString("en-US", {
     hour: "numeric",
@@ -110,29 +118,86 @@ function formatTimeRange(time: string) {
   return `${compactStart} ${startPeriod} to ${endFormatted}`;
 }
 
+function openWhatsAppTab() {
+  const tab = window.open("about:blank", "_blank");
+  if (tab) tab.opener = null;
+  return tab;
+}
+
+function navigateWhatsAppTab(tab: Window | null, url: string) {
+  if (!tab || tab.closed) return false;
+  tab.location.href = url;
+  return true;
+}
+
 export function ContactClient({
   phone,
   email,
   address,
   availability,
+  signedIn,
+  accountLinked,
+  nextVisit,
 }: {
   phone: string;
   email: string;
   address: string;
   availability: ContactAvailabilityDay[];
+  signedIn: boolean;
+  accountLinked: boolean;
+  nextVisit: { id: string; date: string; time: string; cancellationPending: boolean } | null;
 }) {
   const [step, setStep] = useState(0);
   const [selectedTime, setSelectedTime] = useState<SelectedTime | null>(null);
   const [selectionError, setSelectionError] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [whatsAppUrl, setWhatsAppUrl] = useState("");
+  const [cancelState, cancelAction, isCancelling] = useActionState<CancelVisitState, FormData>(
+    cancelVisit,
+    { ok: false },
+  );
+  const cancelWhatsAppTabRef = useRef<Window | null>(null);
+  const [cancelWhatsAppFallback, setCancelWhatsAppFallback] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [reservationError, setReservationError] = useState("");
+  const [reservationPending, startReservation] = useTransition();
+  const [reservationSubmitted, setReservationSubmitted] = useState(false);
+  const [reservationWhatsAppFallback, setReservationWhatsAppFallback] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const nextVisitDateParts = nextVisit ? getCalendarDateParts(nextVisit.date) : null;
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (cancelWhatsAppTabRef.current && !cancelWhatsAppTabRef.current.closed) {
+        cancelWhatsAppTabRef.current.close();
+      }
     };
   }, []);
+
+  useEffect(() => {
+    if (cancelState.cancellationRequested) {
+      const { date, time } = cancelState.cancellationRequested;
+      const message = `Hello Northline Dental Clinic, I submitted a cancellation request for my visit on ${formatDate(date)} at ${formatTime(time)} through the clinic website. Please review it. Thank you.`;
+      const url = waLink(phone, message);
+      if (!navigateWhatsAppTab(cancelWhatsAppTabRef.current, url)) {
+        setCancelWhatsAppFallback(url);
+      }
+      cancelWhatsAppTabRef.current = null;
+      return;
+    }
+
+    if (cancelState.error) {
+      if (cancelWhatsAppTabRef.current && !cancelWhatsAppTabRef.current.closed) {
+        cancelWhatsAppTabRef.current.close();
+      }
+      cancelWhatsAppTabRef.current = null;
+    }
+  }, [cancelState, phone]);
+
+  function handleCancelSubmit() {
+    setCancelWhatsAppFallback(null);
+    cancelWhatsAppTabRef.current = openWhatsAppTab();
+  }
 
   function handleCopy(text: string, key: string, e: React.MouseEvent) {
     e.preventDefault();
@@ -156,20 +221,41 @@ export function ContactClient({
       return;
     }
     if (step !== 1 || !event.currentTarget.reportValidity()) return;
+    if (!selectedTime) {
+      setSelectionError("Choose one of the available times to continue.");
+      return;
+    }
 
     const formData = new FormData(event.currentTarget);
-    const name = String(formData.get("name") ?? "").trim();
+    const patientName = String(formData.get("name") ?? "").trim();
     const patientPhone = String(formData.get("phone") ?? "").trim();
-    const notes = String(formData.get("notes") ?? "").trim();
-    const message = [
-      "Hello, I would like to request an appointment.",
-      `Requested time: ${formatDate(selectedTime!.date)} at ${formatTimeRange(selectedTime!.time)}`,
-      `Name: ${name}`,
-      `Phone / WhatsApp: ${patientPhone}`,
-      notes ? `Additional notes: ${notes}` : "",
-    ].filter(Boolean).join("\n");
-    setWhatsAppUrl(waLink(phone, message));
-    setStep(2);
+    formData.set("requestedDate", selectedTime.date);
+    formData.set("requestedTime", selectedTime.time);
+    formData.set("visitReason", "Consultation");
+    setReservationError("");
+    setReservationWhatsAppFallback(null);
+    const whatsAppTab = openWhatsAppTab();
+    startReservation(async () => {
+      try {
+        const result = await createAppointmentReservation(formData);
+        if (!result.ok) {
+          if (whatsAppTab && !whatsAppTab.closed) whatsAppTab.close();
+          setReservationError(result.error || "Your request could not be saved. Please try again.");
+          return;
+        }
+
+        setReservationSubmitted(true);
+        setStep(2);
+        const message = `Hello Northline Dental Clinic, I submitted an appointment request for ${formatDate(selectedTime.date)} at ${formatTime(selectedTime.time)}. Name: ${patientName}. Contact number: ${patientPhone}. Please review it. Thank you.`;
+        const url = waLink(phone, message);
+        if (!navigateWhatsAppTab(whatsAppTab, url)) {
+          setReservationWhatsAppFallback(url);
+        }
+      } catch (error) {
+        if (whatsAppTab && !whatsAppTab.closed) whatsAppTab.close();
+        throw error;
+      }
+    });
   }
 
   const totalAvailable = availability.reduce(
@@ -261,22 +347,89 @@ export function ContactClient({
               </li>
             </ul>
 
-            <section className="contact-social-section" aria-labelledby="contact-social-title">
-              <h3 id="contact-social-title">Follow Northline</h3>
-              <p>Find clinic updates and news on social media.</p>
-              <ul className="social-list" aria-label="Social media links">
-                <li><a className="social-button" href="https://example.com/northline/facebook" target="_blank" rel="noopener noreferrer"><FacebookIcon /> Facebook</a></li>
-                <li><a className="social-button" href="https://example.com/northline/instagram" target="_blank" rel="noopener noreferrer"><InstagramIcon /> Instagram</a></li>
-                <li><a className="social-button" href="https://example.com/northline/linkedin" target="_blank" rel="noopener noreferrer"><LinkedInIcon /> LinkedIn</a></li>
-              </ul>
+            <section className="next-visit-section" aria-labelledby="next-visit-title">
+              <h3 id="next-visit-title">{signedIn ? "Your next visit" : "Sign in to review your next visit"}</h3>
+              {!signedIn ? (
+                <>
+                  <p>Your next confirmed clinic visit will appear here after you sign in.</p>
+                  <Link className="button button-primary next-visit-sign-in" href="/sign-in?redirect_url=%2Fcontact">
+                    Sign in
+                  </Link>
+                </>
+              ) : (
+                <>
+                  {cancelState.cancellationRequested && (
+                    <div className="next-visit-feedback" role="status">
+                      <p>Your cancellation request for <strong>{formatDate(cancelState.cancellationRequested.date)} at {formatTime(cancelState.cancellationRequested.time)}</strong> has been sent to reception for review.</p>
+                      <p>If WhatsApp opens, review the draft and tap Send. If a new tab was blocked, use the button below.</p>
+                      {cancelWhatsAppFallback && (
+                        <a
+                          className="button button-secondary whatsapp-reception-fallback"
+                          href={cancelWhatsAppFallback}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Open WhatsApp to notify reception <ArrowUpRight />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                  {nextVisit ? (
+                    <>
+                      <p className="next-visit-status">
+                        {nextVisit.cancellationPending ? "Cancellation request awaiting clinic review" : "Confirmed by clinic reception"}
+                      </p>
+                      <div className="next-visit-appointment">
+                        <div className="next-visit-date-tile" aria-hidden="true">
+                          {nextVisitDateParts && (
+                            <>
+                              <span>{nextVisitDateParts.month}</span>
+                              <strong>{nextVisitDateParts.day}</strong>
+                            </>
+                          )}
+                        </div>
+                        <div className="next-visit-date-copy">
+                          <time className="next-visit-date" dateTime={nextVisit.date}>{formatDate(nextVisit.date)}</time>
+                          <time className="next-visit-time" dateTime={`${nextVisit.date}T${nextVisit.time}`}>{formatTime(nextVisit.time)}</time>
+                        </div>
+                      </div>
+                      {nextVisit.cancellationPending ? null : confirmCancel ? (
+                        <div className="next-visit-confirm" role="group" aria-label="Confirm visit cancellation">
+                          <p>Ask reception to cancel this confirmed visit. The visit remains scheduled until the clinic reviews your request.</p>
+                          <div className="next-visit-actions">
+                            <button className="button button-secondary" type="button" onClick={() => setConfirmCancel(false)} disabled={isCancelling}>
+                              Keep visit
+                            </button>
+                            <form action={cancelAction} onSubmit={handleCancelSubmit}>
+                              <input type="hidden" name="appointmentId" value={nextVisit.id} />
+                              <button className="button next-visit-cancel-confirm" type="submit" disabled={isCancelling}>
+                                {isCancelling ? "Sending request…" : "Request cancellation"}
+                              </button>
+                            </form>
+                          </div>
+                        </div>
+                      ) : (
+                        <button className="button next-visit-cancel" type="button" onClick={() => setConfirmCancel(true)}>
+                          Request cancellation
+                        </button>
+                      )}
+                      {cancelState.error && <p className="next-visit-error" role="alert">{cancelState.error}</p>}
+                    </>
+                  ) : (
+                    !cancelState.cancellationRequested && (
+                      <p>No upcoming confirmed visit is linked to this account. Contact reception if you expected one.</p>
+                    )
+                  )}
+                </>
+              )}
             </section>
           </div>
 
           <div className="contact-form-wrap">
             <form className="contact-form appointment-reservation-form" noValidate onSubmit={handleSubmit}>
               <div className="contact-form-header">
-                <h3>{step === 0 ? "Reserve an appointment" : step === 1 ? "Your contact details" : "Send your request on WhatsApp"}</h3>
-                <p>{step === 0 ? "Choose a time from the clinic’s current availability for the next 14 days." : step === 1 ? "Share your name and the best number for the clinic to reach you." : "Review your request, then open WhatsApp to send it to the clinic."}</p>
+                <h3>{step === 0 ? "Request an appointment" : step === 1 ? "Your contact details" : "Request received"}</h3>
+                <p>{step === 0 ? "Choose a time from the clinic’s current availability for the next 14 days." : step === 1 ? "Share your name and the best number for the clinic to reach you." : "Your request is now waiting for clinic review."}</p>
               </div>
 
               <div className="appointment-step-indicator" aria-label={`Step ${step + 1} of 3`}>
@@ -334,24 +487,43 @@ export function ContactClient({
                 </label>
                 <div className="appointment-form-actions">
                   <button className="appointment-back-button" type="button" onClick={() => setStep(0)}>Back</button>
-                  <button className="button button-primary submit-button" type="submit">Next <ArrowUpRight /></button>
+                  <button className="button button-primary submit-button" type="submit" disabled={reservationPending}>
+                    {reservationPending ? "Sending request…" : "Send appointment request"} <ArrowUpRight />
+                  </button>
                 </div>
+                {reservationError && <p className="appointment-selection-error" role="alert">{reservationError}</p>}
               </div>}
 
               {step === 2 && <div className="appointment-step-content appointment-whatsapp-review" role="status" aria-live="polite">
                 <div className="appointment-request-summary">
-                  <h4>Appointment time requested</h4>
+                  <h4>{reservationSubmitted ? "Appointment request received" : "Request status"}</h4>
                   <p>{selectedTime && <>{formatDate(selectedTime.date)} at {formatTimeRange(selectedTime.time)}</>}</p>
                 </div>
-                <p>WhatsApp will open with your name, phone number, requested time, and any notes. Tap Send in WhatsApp to deliver your request.</p>
-                <p className="appointment-confirmation-note">This time is not reserved until the clinic confirms it. Confirmed appointments in the clinic calendar will no longer appear as free.</p>
-                <a className="button button-primary submit-button" href={whatsAppUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp and send <ArrowUpRight /></a>
-                <button className="appointment-back-button appointment-edit-button" type="button" onClick={() => setStep(1)}>Edit details</button>
+                <p>The clinic has received your request. The appointment is not confirmed until staff approve it.</p>
+                <p className="appointment-confirmation-note">If WhatsApp opens, review the draft and tap Send. If a new tab was blocked, use the button below.</p>
+                {reservationWhatsAppFallback && (
+                  <a
+                    className="button button-secondary whatsapp-reception-fallback"
+                    href={reservationWhatsAppFallback}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open WhatsApp to notify reception <ArrowUpRight />
+                  </a>
+                )}
+                {accountLinked ? (
+                  <p className="appointment-confirmation-note">You can review request status and opt in to in-app appointment updates in your patient account.</p>
+                ) : (
+                  <p className="appointment-confirmation-note">Sign in with the account linked to your patient record to review appointment updates. In-app updates do not send messages outside the portal.</p>
+                )}
+                <Link className="button button-primary submit-button" href={accountLinked ? "/loyalty-points" : "/sign-in?redirect_url=%2Floyalty-points"}>
+                  {accountLinked ? "Open patient account" : "Sign in to patient account"} <ArrowUpRight />
+                </Link>
               </div>}
 
               <p className="form-footnote appointment-form-footnote">
                 <span className="demo-dot" aria-hidden="true" />
-                Availability refreshes from this section whenever page is loaded. Requests are sent and confirmed through WhatsApp.
+                Requests are saved for clinic review. In-app updates are available to patients who sign in and opt in.
               </p>
             </form>
           </div>

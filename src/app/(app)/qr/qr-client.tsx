@@ -89,6 +89,13 @@ export function QrClient({
   const [copied, setCopied] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [exportStartDate, setExportStartDate] = useState(() => {
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() - 29);
+    return date.toISOString().slice(0, 10);
+  });
+  const [exportEndDate, setExportEndDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [exportError, setExportError] = useState("");
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -99,6 +106,15 @@ export function QrClient({
 
   const checkinUrl = `${origin}/checkin`;
   const arrivalGroups = useMemo(() => groupArrivalsByDate(arrivals), [arrivals]);
+  const handleExportSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const days = (Date.parse(`${exportEndDate}T00:00:00Z`) - Date.parse(`${exportStartDate}T00:00:00Z`)) / 86400000 + 1;
+    if (days < 1 || days > 90) {
+      event.preventDefault();
+      setExportError(days < 1 ? "The start date must be on or before the end date." : "Choose a range of 90 days or fewer.");
+      return;
+    }
+    setExportError("");
+  };
 
   const handleCopyLink = () => {
     void navigator.clipboard?.writeText(checkinUrl).then(() => {
@@ -221,15 +237,20 @@ export function QrClient({
               Patients who scanned the QR code and signed in or signed up via Clerk.
             </span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-            <a
-              href="/api/qr/arrivals/export"
-              className="button button-secondary"
-              aria-label="Download complete arrivals history as a CSV file"
-              style={{ fontSize: "0.78rem", minHeight: "34px", padding: "0.3rem 0.75rem" }}
-            >
-              Arrivals history
-            </a>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <form action="/api/qr/arrivals/export" method="get" onSubmit={handleExportSubmit} style={{ display: "flex", alignItems: "end", gap: "0.5rem", flexWrap: "wrap" }}>
+              <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.82rem" }}>
+                From
+                <input type="date" name="startDate" value={exportStartDate} onChange={(event) => setExportStartDate(event.target.value)} required />
+              </label>
+              <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.82rem" }}>
+                To
+                <input type="date" name="endDate" value={exportEndDate} onChange={(event) => setExportEndDate(event.target.value)} required />
+              </label>
+              <button type="submit" className="button button-secondary">
+                Export minimized CSV
+              </button>
+            </form>
             <button
               type="button"
               className="button button-secondary"
@@ -240,6 +261,7 @@ export function QrClient({
             </button>
           </div>
         </div>
+        {exportError && <p role="alert" className="m-error">{exportError}</p>}
 
         {errorMsg && (
           <p className="m-error" role="alert" style={{ marginBottom: "0.75rem" }}>

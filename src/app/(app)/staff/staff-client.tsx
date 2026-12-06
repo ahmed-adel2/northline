@@ -323,6 +323,9 @@ export function StaffClient({
             <span style={{ fontSize: "0.75rem", color: "var(--clinic-muted)" }}>
               {selectedMonth} · {doctors.length} doctors
             </span>
+            <p style={{ margin: "0.35rem 0 0", color: "var(--clinic-muted)", fontSize: "0.78rem" }}>
+              Commission uses non-draft invoice totals by issue month, including unpaid invoices. Recalculate after invoice changes.
+            </p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
             <input
@@ -349,7 +352,7 @@ export function StaffClient({
                 <th scope="col">Doctor</th>
                 <th scope="col" style={{ textAlign: "right" }}>Commission</th>
                 <th scope="col" style={{ textAlign: "right" }}>Completed Appts</th>
-                <th scope="col" style={{ textAlign: "right" }}>Gross Revenue</th>
+                <th scope="col" style={{ textAlign: "right" }}>Invoice Total</th>
                 <th scope="col" style={{ textAlign: "right" }}>Calculated Salary</th>
                 <th scope="col" style={{ textAlign: "right" }}>Last Calculated</th>
               </tr>

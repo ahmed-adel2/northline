@@ -74,7 +74,7 @@
   background: var(--clinic-danger-tint, #fef2f2);
   color: var(--clinic-danger);
   font-size: 0.88rem;
-  border-left: 3px solid var(--clinic-danger);
+  border: 1px solid var(--clinic-danger);
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
@@ -87,7 +87,7 @@
   background: var(--clinic-success-tint, #ecfdf5);
   color: var(--clinic-success);
   font-size: 0.88rem;
-  border-left: 3px solid var(--clinic-success);
+  border: 1px solid var(--clinic-success);
 }
 
 /* --- Actions row --- */
@@ -188,8 +188,6 @@ a.m-row:active {
   white-space: nowrap;
 }
 
-.m-time-start {}
-
 .m-time-sep {
   opacity: 0.6;
 }
@@ -207,6 +205,7 @@ a.m-row:active {
   border-radius: var(--clinic-radius-md, 0.75rem);
   background: var(--clinic-ground, #f4f8f8);
   animation: emptyFadeIn 350ms ease both;
+  margin-top: 1rem;
 }
 
 .m-empty h3 {
@@ -482,7 +481,7 @@ a.m-row:active {
   padding: 0.4rem 0.6rem;
   background: var(--clinic-ground, #f4f8f8);
   border-radius: var(--clinic-radius-xs, 0.35rem);
-  border-left: 2px solid var(--clinic-hairline);
+  border: 1px solid var(--clinic-hairline);
 }
 
 .m-appt-btns {
@@ -1040,7 +1039,7 @@ a.m-row:active {
   }
 
   .treatment-plan-card .patient-id,
-.treatment-plan-card .badge {
+  .treatment-plan-card .badge {
     max-width: 100%;
     overflow-wrap: anywhere;
   }
@@ -1847,6 +1846,75 @@ a.m-row:active {
   body.printing-invoice .invoice-print-grid>div {
     flex: 1;
   }
+}
+
+@media (min-width: 768px) and (max-width: 1100px) {
+  .patient-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.patient-timeline {
+  padding: 1rem;
+}
+
+@media (max-width: 767px) {
+  .patient-safety-summary,
+  .patient-clinical-workspace {
+    padding: 1rem;
+  }
+
+  .patient-safety-summary dl,
+  .patient-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-workspace-grid {
+    gap: 1.25rem;
+  }
+
+  .patient-timeline-heading,
+  .patient-record-meta,
+  .patient-record-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .patient-record-heading .clinical-note-delete-form {
+    align-items: flex-start;
+  }
+
+  .patient-timeline-heading>span,
+  .patient-record-meta time {
+    text-align: start;
+  }
+
+  .patient-timeline-list li {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
+  }
+
+  .patient-timeline-entry {
+    flex-direction: column;
+  }
+
+  .patient-timeline-entry .clinical-note-delete-form {
+    margin-top: 0;
+  }
+
+  .patient-clinical-workspace .m-actions .button {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .patient-clinical-workspace .m-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-clinical-workspace .m-span {
+    grid-column: auto;
+  }
 
   body.printing-invoice .invoice-print-grid h2,
   body.printing-invoice .invoice-print-notes h2 {
@@ -2074,7 +2142,7 @@ a.m-row:active {
   }
 
   .treatment-plan-card .patient-id,
-.treatment-plan-card .badge {
+  .treatment-plan-card .badge {
     max-width: 100%;
     overflow-wrap: anywhere;
   }

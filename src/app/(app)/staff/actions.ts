@@ -1,8 +1,8 @@
 "use server";
 
-import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { appointments, doctorMonthlySalaries, getDb, staffMembers } from "@/db";
+import { appointments, doctorMonthlySalaries, getDb, invoices, staffMembers } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
 import { str, opt } from "@/lib/form";
@@ -173,24 +173,46 @@ export async function calculateMonthlyDoctorSalaries(month: string) {
     .from(staffMembers)
     .where(inArray(staffMembers.role, ["dentist", "owner"]));
 
-  const revenueRows = await db
-    .select({
-      doctorId: appointments.doctorId,
-      grossRevenue: sql<string>`COALESCE(SUM(${appointments.amount}), 0)::numeric(12,2)::text`,
-      appointmentsCount: sql<number>`COUNT(*)::int`,
-    })
-    .from(appointments)
-    .where(
-      and(
-        eq(appointments.status, "completed"),
-        gte(appointments.apptDate, startDate),
-        lt(appointments.apptDate, nextMonthStart)
+  const [revenueRows, appointmentRows] = await Promise.all([
+    db
+      .select({
+        doctorId: invoices.doctorId,
+        grossRevenue: sql<string>`COALESCE(SUM(${invoices.total}), 0)::numeric(12,2)::text`,
+      })
+      .from(invoices)
+      .where(
+        and(
+          ne(invoices.status, "draft"),
+          gte(invoices.issueDate, startDate),
+          lt(invoices.issueDate, nextMonthStart),
+          isNotNull(invoices.doctorId),
+        )
       )
-    )
-    .groupBy(appointments.doctorId);
+      .groupBy(invoices.doctorId),
+    db
+      .select({
+        doctorId: appointments.doctorId,
+        appointmentsCount: sql<number>`COUNT(*)::int`,
+      })
+      .from(appointments)
+      .where(
+        and(
+          eq(appointments.status, "completed"),
+          gte(appointments.apptDate, startDate),
+          lt(appointments.apptDate, nextMonthStart),
+          isNotNull(appointments.doctorId),
+        )
+      )
+      .groupBy(appointments.doctorId),
+  ]);
 
   const revenueByDoctor = new Map(
     revenueRows
+      .filter((r) => r.doctorId !== null)
+      .map((r) => [r.doctorId as string, r])
+  );
+  const appointmentsByDoctor = new Map(
+    appointmentRows
       .filter((r) => r.doctorId !== null)
       .map((r) => [r.doctorId as string, r])
   );
@@ -205,7 +227,7 @@ export async function calculateMonthlyDoctorSalaries(month: string) {
     const salaryAmount = ((grossRevenueNum * commissionRateNum) / 100).toFixed(2);
     const grossRevenue = grossRevenueNum.toFixed(2);
     const commissionRate = commissionRateNum.toFixed(2);
-    const appointmentsCount = rev?.appointmentsCount ?? 0;
+    const appointmentsCount = appointmentsByDoctor.get(doc.id)?.appointmentsCount ?? 0;
 
     const [saved] = await db
       .insert(doctorMonthlySalaries)

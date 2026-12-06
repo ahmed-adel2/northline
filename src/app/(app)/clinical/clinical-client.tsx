@@ -78,17 +78,16 @@ export function ClinicalClient({
   patients: PatientItem[];
   initialFindings: ToothFinding[];
 }) {
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(
-    patients[0]?.id || "P-003"
-  );
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(patients[0]?.id ?? "");
   const [patientSearch, setPatientSearch] = useState("");
   const [activeTooth, setActiveTooth] = useState<number>(16);
   const [findings, setFindings] = useState<ToothFinding[]>(initialFindings);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [printDate, setPrintDate] = useState("");
 
   const selectedPatientData = patients.find(
-    (p) => p.id === selectedPatientId || `P-${String(p.patientNo).padStart(3, "0")}` === selectedPatientId
+    (p) => p.id === selectedPatientId
   );
 
   const filteredPatients = useMemo(() => {
@@ -103,54 +102,35 @@ export function ClinicalClient({
 
   const patientCodeStr = selectedPatientData
     ? `P-${String(selectedPatientData.patientNo).padStart(3, "0")}`
-    : selectedPatientId;
+    : "—";
 
   // Active tooth finding
   const activeFinding = findings.find(
-    (f) =>
-      (f.patientId === selectedPatientId || f.patientId === patientCodeStr) &&
-      f.tooth === activeTooth
+    (f) => f.patientId === selectedPatientId && f.tooth === activeTooth
   );
   const currentStatus: ToothCondition = (activeFinding?.status as ToothCondition) || "healthy";
 
   const getToothStatus = (tooth: number): ToothCondition => {
     const f = findings.find(
       (item) =>
-        (item.patientId === selectedPatientId || item.patientId === patientCodeStr) &&
-        item.tooth === tooth
+        item.patientId === selectedPatientId && item.tooth === tooth
     );
     return (f?.status as ToothCondition) || "healthy";
   };
 
   const handleSetCondition = async (status: ToothCondition) => {
+    if (!selectedPatientData) return;
     setSaving(true);
-    setFindings((prev) => {
-      const filtered = prev.filter(
-        (f) =>
-          !(
-            (f.patientId === selectedPatientId || f.patientId === patientCodeStr) &&
-            f.tooth === activeTooth
-          )
-      );
-      return [
-        ...filtered,
-        {
-          id: `temp-${Date.now()}`,
-          patientId: patientCodeStr,
-          tooth: activeTooth,
-          status,
-          notes: `Updated on ${new Date().toLocaleDateString()}`,
-          isDemo: false,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
-      ];
-    });
-
+    setSaveError("");
     try {
-      await saveToothCondition(patientCodeStr, activeTooth, status);
+      const result = await saveToothCondition(selectedPatientId, activeTooth, status);
+      if (!result.ok || !result.data) throw new Error(result.error ?? "Could not save this finding.");
+      setFindings((prev) => [
+        ...prev.filter((finding) => !(finding.patientId === selectedPatientId && finding.tooth === activeTooth)),
+        result.data,
+      ]);
     } catch (err) {
-      alert("Failed to save tooth condition: " + (err instanceof Error ? err.message : String(err)));
+      setSaveError(err instanceof Error ? err.message : "Could not save this finding.");
     } finally {
       setSaving(false);
     }
@@ -198,16 +178,20 @@ export function ClinicalClient({
             />
           </div>
           <ul className="patient-selector-list">
+            {filteredPatients.length === 0 && (
+              <li className="m-empty">{patients.length === 0 ? "No active patients are available." : "No patients match this search."}</li>
+            )}
             {filteredPatients.map((p) => {
               const code = `P-${String(p.patientNo).padStart(3, "0")}`;
-              const isSelected = p.id === selectedPatientId || code === selectedPatientId;
+              const isSelected = p.id === selectedPatientId;
               const initials = p.fullName.slice(0, 2).toUpperCase();
               return (
                 <li key={p.id}>
                   <button
                     type="button"
                     className={`patient-selector-btn ${isSelected ? "selected" : ""}`}
-                    onClick={() => setSelectedPatientId(code)}
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedPatientId(p.id)}
                   >
                     <div className="patient-avatar-mini">{initials}</div>
                     <div className="patient-btn-content">
@@ -237,7 +221,7 @@ export function ClinicalClient({
                 <div className="banner-patient-sub">Permanent Adult Dentition · FDI 2-digit System</div>
               </div>
             </div>
-            <span className="no-allergy-pill">Chart Active &amp; Synced</span>
+            <span className="no-allergy-pill">{selectedPatientData ? "Chart active" : "Choose a patient"}</span>
           </div>
 
           {/* Anatomical Odontogram Chart */}
@@ -263,7 +247,7 @@ export function ClinicalClient({
                     type="button"
                     key={tooth}
                     className={`tooth-cell ${isAct ? "tooth-cell-active" : ""}`}
-                    style={{ background: colors.bg, borderColor: isAct ? "var(--clinic-teal)" : colors.border }}
+                    style={{ background: colors.bg, border: `1px solid ${isAct ? "var(--clinic-teal)" : colors.border}` }}
                     onClick={() => setActiveTooth(tooth)}
                   >
                     <span className="tooth-num" style={{ color: colors.text }}>{tooth}</span>
@@ -284,7 +268,7 @@ export function ClinicalClient({
                     type="button"
                     key={tooth}
                     className={`tooth-cell ${isAct ? "tooth-cell-active" : ""}`}
-                    style={{ background: colors.bg, borderColor: isAct ? "var(--clinic-teal)" : colors.border }}
+                    style={{ background: colors.bg, border: `1px solid ${isAct ? "var(--clinic-teal)" : colors.border}` }}
                     onClick={() => setActiveTooth(tooth)}
                   >
                     <span className="tooth-num" style={{ color: colors.text }}>{tooth}</span>
@@ -318,7 +302,7 @@ export function ClinicalClient({
                     type="button"
                     key={tooth}
                     className={`tooth-cell ${isAct ? "tooth-cell-active" : ""}`}
-                    style={{ background: colors.bg, borderColor: isAct ? "var(--clinic-teal)" : colors.border }}
+                    style={{ background: colors.bg, border: `1px solid ${isAct ? "var(--clinic-teal)" : colors.border}` }}
                     onClick={() => setActiveTooth(tooth)}
                   >
                     <span className="tooth-num" style={{ color: colors.text }}>{tooth}</span>
@@ -339,7 +323,7 @@ export function ClinicalClient({
                     type="button"
                     key={tooth}
                     className={`tooth-cell ${isAct ? "tooth-cell-active" : ""}`}
-                    style={{ background: colors.bg, borderColor: isAct ? "var(--clinic-teal)" : colors.border }}
+                    style={{ background: colors.bg, border: `1px solid ${isAct ? "var(--clinic-teal)" : colors.border}` }}
                     onClick={() => setActiveTooth(tooth)}
                   >
                     <span className="tooth-num" style={{ color: colors.text }}>{tooth}</span>
@@ -357,7 +341,7 @@ export function ClinicalClient({
                 <span
                   key={cond}
                   className="legend-chip"
-                  style={{ background: statusColors[cond].bg, borderColor: statusColors[cond].border, color: statusColors[cond].text }}
+                  style={{ background: statusColors[cond].bg, border: `1px solid ${statusColors[cond].border}`, color: statusColors[cond].text }}
                 >
                   <span className="legend-dot" style={{ background: statusColors[cond].dot }} />
                   {statusLabels[cond]}
@@ -372,14 +356,13 @@ export function ClinicalClient({
           <div className="card active-tooth-panel">
             <div className="card-header tooth-detail-header">
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
-                <span className="tooth-detail-num">Tooth #{activeTooth}</span>
+                <p className="tooth-detail-num">Tooth #{activeTooth}</p>
                 <span
                   className="badge"
                   style={{
                     background: statusColors[currentStatus].bg,
-                    borderColor: statusColors[currentStatus].border,
+                    border: `1px solid ${statusColors[currentStatus].border}`,
                     color: statusColors[currentStatus].text,
-                    border: "1px solid",
                   }}
                 >
                   {statusLabels[currentStatus]}
@@ -400,14 +383,15 @@ export function ClinicalClient({
                       type="button"
                       key={cond}
                       className="button"
+                      disabled={saving || !selectedPatientData}
+                      aria-pressed={isSelected}
                       style={{
                         fontSize: "0.78rem",
                         padding: "0.4rem 0.8rem",
                         background: isSelected ? statusColors[cond].bg : "var(--clinic-surface)",
-                        borderColor: isSelected ? statusColors[cond].text : "var(--clinic-hairline)",
+                        border: `1px solid ${isSelected ? statusColors[cond].text : "var(--clinic-hairline)"}`,
                         color: isSelected ? statusColors[cond].text : "var(--clinic-ink)",
                         fontWeight: isSelected ? 700 : 500,
-                        border: "1px solid",
                         cursor: "pointer",
                         borderRadius: "var(--radius-sm)",
                       }}
@@ -428,6 +412,7 @@ export function ClinicalClient({
                   );
                 })}
               </div>
+              {saveError && <p className="m-error" role="alert">{saveError}</p>}
               {activeFinding?.notes && (
                 <p style={{ margin: "0.85rem 0 0", fontSize: "0.8rem", color: "var(--clinic-muted)", fontStyle: "italic" }}>
                   Note: {activeFinding.notes}

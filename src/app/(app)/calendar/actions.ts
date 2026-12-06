@@ -1,6 +1,6 @@
 ﻿"use server";
 
-import { and, eq, gt, lt, ne, notInArray } from "drizzle-orm";
+import { and, eq, gt, lt, ne, notInArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { appointments, getDb } from "@/db";
@@ -25,33 +25,50 @@ function read(f: FormData) {
   };
 }
 
-async function check(v: ReturnType<typeof read>, selfId?: string): Promise<string | null> {
+function check(v: ReturnType<typeof read>): string | null {
   if (!v.patientId) return "Choose a patient.";
   if (!isDate(v.apptDate)) return "Choose a valid date.";
   if (!isTime(v.startTime) || !isTime(v.endTime)) return "Enter valid start and end times.";
   if (v.endTime <= v.startTime) return "End time must be after the start time.";
   if (v.procedure.length < 2) return "Enter the procedure or reason for the visit.";
   if (!Number.isFinite(Number(v.amount))) return "Amount is not valid.";
-  if (v.doctorId) {
-    const clash = await getDb().select({ id: appointments.id }).from(appointments).where(and(
-      eq(appointments.doctorId, v.doctorId),
-      eq(appointments.apptDate, v.apptDate),
-      notInArray(appointments.status, ["cancelled", "no-show"]),
-      lt(appointments.startTime, v.endTime),
-      gt(appointments.endTime, v.startTime),
-      selfId ? ne(appointments.id, selfId) : undefined,
-    )).limit(1);
-    if (clash.length) return "This doctor already has an appointment that overlaps that time.";
-  }
   return null;
 }
 
 export async function createAppointment(_: FormState, f: FormData): Promise<FormState> {
   const s = await requirePerm("appointments:write");
   const v = read(f);
-  const err = await check(v);
+  const err = check(v);
   if (err) return { ok: false, error: err };
-  const [row] = await getDb().insert(appointments).values(v).returning();
+  const result = await getDb().transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`appointment-day:${v.apptDate}`}))`);
+    if (v.doctorId) {
+      const [doctorClash] = await tx.select({ id: appointments.id }).from(appointments).where(and(
+        eq(appointments.apptDate, v.apptDate),
+        eq(appointments.doctorId, v.doctorId),
+        notInArray(appointments.status, ["cancelled", "no-show"]),
+        lt(appointments.startTime, v.endTime),
+        gt(appointments.endTime, v.startTime),
+      )).limit(1);
+      if (doctorClash) return { error: "This doctor already has an appointment that overlaps that time." };
+    }
+
+    if (v.room) {
+      const [roomClash] = await tx.select({ id: appointments.id }).from(appointments).where(and(
+        eq(appointments.apptDate, v.apptDate),
+        eq(appointments.room, v.room),
+        notInArray(appointments.status, ["cancelled", "no-show"]),
+        lt(appointments.startTime, v.endTime),
+        gt(appointments.endTime, v.startTime),
+      )).limit(1);
+      if (roomClash) return { error: "This room already has an appointment that overlaps that time." };
+    }
+
+    const [row] = await tx.insert(appointments).values(v).returning();
+    return { row };
+  });
+  if ("error" in result) return { ok: false, error: result.error };
+  const row = result.row;
   await logAudit(s, { action: "create", entity: "appointment", entityId: row.id, after: row });
   revalidatePath("/calendar");
   revalidatePath("/contact");
@@ -61,13 +78,44 @@ export async function createAppointment(_: FormState, f: FormData): Promise<Form
 export async function updateAppointment(id: string, _: FormState, f: FormData): Promise<FormState> {
   const s = await requirePerm("appointments:write");
   const v = read(f);
-  const err = await check(v, id);
+  const err = check(v);
   if (err) return { ok: false, error: err };
   const db = getDb();
-  const [before] = await db.select().from(appointments).where(eq(appointments.id, id)).limit(1);
-  if (!before) return { ok: false, error: "Appointment not found." };
-  const [after] = await db.update(appointments).set({ ...v, updatedAt: new Date() })
-    .where(eq(appointments.id, id)).returning();
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`appointment-day:${v.apptDate}`}))`);
+    const [before] = await tx.select().from(appointments).where(eq(appointments.id, id)).limit(1);
+    if (!before) return { error: "Appointment not found." };
+
+    if (v.doctorId) {
+      const [doctorClash] = await tx.select({ id: appointments.id }).from(appointments).where(and(
+        eq(appointments.apptDate, v.apptDate),
+        eq(appointments.doctorId, v.doctorId),
+        notInArray(appointments.status, ["cancelled", "no-show"]),
+        lt(appointments.startTime, v.endTime),
+        gt(appointments.endTime, v.startTime),
+        ne(appointments.id, id),
+      )).limit(1);
+      if (doctorClash) return { error: "This doctor already has an appointment that overlaps that time." };
+    }
+
+    if (v.room) {
+      const [roomClash] = await tx.select({ id: appointments.id }).from(appointments).where(and(
+        eq(appointments.apptDate, v.apptDate),
+        eq(appointments.room, v.room),
+        notInArray(appointments.status, ["cancelled", "no-show"]),
+        lt(appointments.startTime, v.endTime),
+        gt(appointments.endTime, v.startTime),
+        ne(appointments.id, id),
+      )).limit(1);
+      if (roomClash) return { error: "This room already has an appointment that overlaps that time." };
+    }
+
+    const [after] = await tx.update(appointments).set({ ...v, updatedAt: new Date() })
+      .where(eq(appointments.id, id)).returning();
+    return { before, after };
+  });
+  if ("error" in result) return { ok: false, error: result.error };
+  const { before, after } = result;
   await logAudit(s, { action: before.apptDate !== v.apptDate || before.startTime.slice(0, 5) !== v.startTime ? "reschedule" : "update", entity: "appointment", entityId: id, before, after });
   revalidatePath("/calendar");
   revalidatePath("/contact");

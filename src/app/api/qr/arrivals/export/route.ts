@@ -1,38 +1,51 @@
-import { desc, eq } from "drizzle-orm";
-import { getDb, patientArrivals, patients } from "@/db";
+import { and, desc, gte, lt } from "drizzle-orm";
+import { getDb, patientArrivals } from "@/db";
+import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
-import { clinicDateKey, csvCell, patientCode } from "@/lib/format";
+import { addDays, clinicDateKey, clinicDateTimeToDate, csvCell } from "@/lib/format";
 
 const TIME_ZONE = "Africa/Cairo";
 
-export async function GET() {
-  await requirePerm("reports:export");
+function validDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
 
+function errorResponse(message: string) {
+  return new Response(message, {
+    status: 400,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "private, no-store" },
+  });
+}
+
+export async function GET(request: Request) {
+  const session = await requirePerm("reports:export");
+  const params = new URL(request.url).searchParams;
+  const startDate = params.get("startDate") ?? "";
+  const endDate = params.get("endDate") ?? "";
+  if (!validDate(startDate) || !validDate(endDate)) {
+    return errorResponse("Choose valid start and end dates to export arrivals.");
+  }
+  const dayCount = (Date.parse(`${endDate}T00:00:00.000Z`) - Date.parse(`${startDate}T00:00:00.000Z`)) / 86400000 + 1;
+  if (dayCount < 1) return errorResponse("The start date must be on or before the end date.");
+  if (dayCount > 90) return errorResponse("Arrival exports are limited to 90 days. Choose a shorter date range.");
+
+  const startAt = clinicDateTimeToDate(startDate, "00:00", TIME_ZONE);
+  const endAt = clinicDateTimeToDate(addDays(endDate, 1), "00:00", TIME_ZONE);
   const arrivals = await getDb()
     .select({
-      id: patientArrivals.id,
       arrivedAt: patientArrivals.arrivedAt,
-      memberName: patientArrivals.memberName,
-      email: patientArrivals.email,
-      username: patientArrivals.username,
-      phone: patientArrivals.phone,
       patientId: patientArrivals.patientId,
-      patientNo: patients.patientNo,
     })
     .from(patientArrivals)
-    .leftJoin(patients, eq(patientArrivals.patientId, patients.id))
+    .where(and(gte(patientArrivals.arrivedAt, startAt), lt(patientArrivals.arrivedAt, endAt)))
     .orderBy(desc(patientArrivals.arrivedAt));
 
   const headings = [
-    "Arrival ID",
     "Date (Africa/Cairo)",
     "Time (Africa/Cairo)",
-    "Patient name",
-    "Email",
-    "Username",
-    "Phone",
-    "Linked patient code",
-    "Linked patient ID",
+    "Matched to patient record",
   ];
   const rows = arrivals.map((arrival) => {
     const date = clinicDateKey(arrival.arrivedAt, TIME_ZONE);
@@ -44,24 +57,19 @@ export async function GET() {
       hourCycle: "h23",
     }).format(arrival.arrivedAt);
 
-    return [
-      arrival.id,
-      date,
-      time,
-      arrival.memberName,
-      arrival.email,
-      arrival.username,
-      arrival.phone,
-      arrival.patientNo === null ? null : patientCode(arrival.patientNo),
-      arrival.patientId,
-    ].map(csvCell).join(",");
+    return [date, time, arrival.patientId !== null ? "Yes" : "No"].map(csvCell).join(",");
   });
   const csv = `\uFEFF${[headings.map(csvCell).join(","), ...rows].join("\r\n")}`;
+  await logAudit(session, {
+    action: "export",
+    entity: "patient_arrivals",
+    after: { startDate, endDate, rowCount: arrivals.length, fields: headings },
+  });
 
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="northline-arrivals-history.csv"',
+      "Content-Disposition": `attachment; filename="northline-arrivals-${startDate}-${endDate}.csv"`,
       "Cache-Control": "private, no-store",
     },
   });

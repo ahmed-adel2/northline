@@ -21,7 +21,10 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
     data.buckets.length > 0 ? data.buckets[data.buckets.length - 1].key : null,
   );
 
-  const maxRevenue = Math.max(1, ...data.buckets.map((b) => b.revenue));
+  const maxFinancialValue = Math.max(
+    1,
+    ...data.buckets.flatMap((bucket) => [bucket.billed, bucket.expenses]),
+  );
   const activeBucket =
     data.buckets.find((b) => b.key === selectedKey) ??
     data.buckets[data.buckets.length - 1] ??
@@ -41,12 +44,9 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
       {/* ── Page Header ───────────────────────────────────── */}
       <div className="page-header">
         <div>
-          <div className="page-header-tag">
-            <span>Practice Performance &amp; Revenue</span>
-          </div>
           <h1>Practice Analytics</h1>
           <p className="page-header-sub">
-            Live Supabase metrics · {data.periodLabel}
+            Recorded billing, patient payments, insurer approvals, reimbursements and expenses · {data.periodLabel}
           </p>
         </div>
         <div className="header-actions">
@@ -86,28 +86,28 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
       <div className="kpi-grid kpi-grid-4">
         {[
           {
-            label: `Total revenue (${data.periodLabel})`,
-            value: `EGP ${formatCurrency(data.totalRevenue)}`,
+            label: "Total billed",
+            value: `EGP ${formatCurrency(data.totalBilled)}`,
             trend: "up" as const,
-            sub: `${data.collectionRate}% collection rate`,
+            sub: "Non-draft, non-voided invoices",
           },
           {
-            label: "Total collected",
-            value: `EGP ${formatCurrency(data.totalCollected)}`,
+            label: "Patient payments",
+            value: `EGP ${formatCurrency(data.totalPatientPaid)}`,
             trend: "up" as const,
-            sub: "Cash & insurance payments",
+            sub: "Invoice payment totals by issue period",
           },
           {
-            label: "Total expenses (est.)",
-            value: `EGP ${formatCurrency(data.totalExpenses)}`,
+            label: "Insurer approved",
+            value: `EGP ${formatCurrency(data.totalApproved)}`,
             trend: "neutral" as const,
-            sub: "Operating costs",
+            sub: "Approved claims; not cash received",
           },
           {
-            label: "Net profit (est.)",
-            value: `EGP ${formatCurrency(data.netProfit)}`,
-            trend: data.netProfit >= 0 ? ("up" as const) : ("down" as const),
-            sub: data.netProfit >= 0 ? "Profitable period" : "Deficit period",
+            label: "Insurer reimbursed",
+            value: `EGP ${formatCurrency(data.totalReimbursed)}`,
+            trend: "neutral" as const,
+            sub: "Actual receipts recorded in the ledger",
           },
         ].map((kpi) => (
           <div key={kpi.label} className="kpi-card">
@@ -130,13 +130,16 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           </div>
         ))}
       </div>
+      <p className="page-header-sub">
+        Recorded expenses: EGP {formatCurrency(data.totalExpenses)} · Net recorded cash after expenses: EGP {formatCurrency(data.netCashAfterExpenses)}. Patient payment totals are grouped by invoice issue date; insurer reimbursements and expenses use their recorded dates. Approval dates not recorded on older claims appear separately in All History.
+      </p>
 
       {/* ── Charts Grid ───────────────────────────────────── */}
       <div className="dashboard-grid dashboard-grid-3 analytics-grid">
-        {/* Revenue bar chart */}
+        {/* Billed versus recorded expense chart */}
         <section className="card analytics-chart-card">
           <div className="card-header">
-            <h2>Revenue vs expenses</h2>
+            <h2>Billed vs recorded expenses</h2>
             <span style={{ fontSize: "0.75rem", color: "var(--clinic-muted)" }}>
               {data.periodLabel}
             </span>
@@ -145,7 +148,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           <div className="chart-wrap">
             {data.buckets.length === 0 ? (
               <p style={{ color: "var(--clinic-muted)", fontSize: "0.875rem", padding: "2rem 0", textAlign: "center" }}>
-                No invoice records found for {data.periodLabel.toLowerCase()}.
+                No financial records found for {data.periodLabel.toLowerCase()}.
               </p>
             ) : (
               <>
@@ -153,15 +156,11 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
                   <div className="chart-inspector" aria-live="polite">
                     <span className="chart-inspector-period">{activeBucket.label}</span>
                     <div className="chart-inspector-metrics">
-                      <span>
-                        Rev: <strong>EGP {formatCurrency(activeBucket.revenue)}</strong>
-                      </span>
-                      <span>
-                        Col: <strong style={{ color: "var(--clinic-success)" }}>EGP {formatCurrency(activeBucket.collected)}</strong>
-                      </span>
-                      <span>
-                        Exp: <strong>EGP {formatCurrency(activeBucket.expenses)}</strong>
-                      </span>
+                      <span>Billed: <strong>EGP {formatCurrency(activeBucket.billed)}</strong></span>
+                      <span>Patient paid: <strong>EGP {formatCurrency(activeBucket.patientPaid)}</strong></span>
+                      <span>Approved: <strong>EGP {formatCurrency(activeBucket.approved)}</strong></span>
+                      <span>Reimbursed: <strong>EGP {formatCurrency(activeBucket.reimbursed)}</strong></span>
+                      <span>Expenses: <strong>EGP {formatCurrency(activeBucket.expenses)}</strong></span>
                     </div>
                   </div>
                 )}
@@ -169,12 +168,12 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
                 <div
                   className="bar-chart"
                   role="img"
-                  aria-label={`${data.periodLabel} revenue vs expenses bar chart`}
+                  aria-label={`${data.periodLabel} billed versus recorded expenses chart`}
                 >
                   {data.buckets.map((b, idx) => {
                     const isSelected = activeBucket?.key === b.key;
-                    const revHeight = Math.max(4, Math.round((b.revenue / maxRevenue) * 150));
-                    const expHeight = Math.max(4, Math.round((b.expenses / maxRevenue) * 150));
+                    const billedHeight = Math.max(4, Math.round((b.billed / maxFinancialValue) * 150));
+                    const expHeight = Math.max(4, Math.round((b.expenses / maxFinancialValue) * 150));
 
                     return (
                       <button
@@ -182,14 +181,14 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
                         type="button"
                         onClick={() => setSelectedKey(b.key)}
                         className={`bar-group${isSelected ? " is-selected" : ""}`}
-                        aria-label={`${b.label}: Revenue EGP ${formatCurrency(b.revenue)}, Expenses EGP ${formatCurrency(b.expenses)}`}
+                        aria-label={`${b.label}: billed EGP ${formatCurrency(b.billed)}, recorded expenses EGP ${formatCurrency(b.expenses)}`}
                         aria-pressed={isSelected}
                       >
                         <div className="bar-pair">
                           <div
                             className="bar bar-revenue"
                             style={{
-                              height: `${revHeight}px`,
+                              height: `${billedHeight}px`,
                               animationDelay: `${Math.min(idx * 35, 350)}ms`,
                             }}
                           />
@@ -202,7 +201,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
                           />
                         </div>
                         <span className="bar-label">{b.label}</span>
-                        <span className="bar-value">EGP {formatCurrency(b.revenue)}</span>
+                        <span className="bar-value">EGP {formatCurrency(b.billed)}</span>
                       </button>
                     );
                   })}
@@ -211,11 +210,11 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
                 <div className="chart-legend">
                   <span className="legend-item">
                     <span className="legend-dot" style={{ background: "var(--clinic-teal)" }} />
-                    Revenue
+                    Billed
                   </span>
                   <span className="legend-item">
                     <span className="legend-dot" style={{ background: "var(--clinic-hairline)" }} />
-                    Expenses
+                    Recorded expenses
                   </span>
                   <span className="legend-hint">Tap a bar for details</span>
                 </div>
@@ -330,7 +329,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           </div>
         </section>
 
-        {/* Collection rate table */}
+        {/* Financial activity table */}
         <section className="card analytics-table-card">
           <div className="card-header">
             <h2>Performance breakdown</h2>
@@ -339,68 +338,45 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
             </span>
           </div>
           <div className="table-wrap" style={{ margin: 0, border: "none", borderRadius: 0 }}>
-            <table className="data-table" aria-label="Revenue breakdown table">
+            <table className="data-table" aria-label="Billing, payments, approvals and expenses by period">
               <thead>
                 <tr>
                   <th scope="col">Period</th>
-                  <th scope="col" style={{ textAlign: "right" }}>Revenue</th>
-                  <th scope="col" style={{ textAlign: "right" }}>Collected</th>
+                  <th scope="col" style={{ textAlign: "right" }}>Billed</th>
+                  <th scope="col" style={{ textAlign: "right" }}>Patient paid</th>
+                  <th scope="col" style={{ textAlign: "right" }}>Insurer approved</th>
+                  <th scope="col" style={{ textAlign: "right" }}>Insurer reimbursed</th>
                   <th scope="col" style={{ textAlign: "right" }}>Expenses</th>
-                  <th scope="col" style={{ textAlign: "right" }}>Net profit</th>
-                  <th scope="col" style={{ textAlign: "right" }}>Collection rate</th>
+                  <th scope="col" style={{ textAlign: "right" }}>Net recorded cash</th>
                 </tr>
               </thead>
               <tbody>
                 {data.buckets.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ textAlign: "center", color: "var(--clinic-muted)", padding: "1.5rem" }}>
+                    <td colSpan={7} style={{ textAlign: "center", color: "var(--clinic-muted)", padding: "1.5rem" }}>
                       No data available for {data.periodLabel.toLowerCase()}.
                     </td>
                   </tr>
                 ) : (
                   data.buckets.map((b) => {
-                    const net = b.collected - b.expenses;
-                    const rate = b.revenue > 0 ? Math.round((b.collected / b.revenue) * 100) : 0;
+                    const net = b.patientPaid + b.reimbursed - b.expenses;
                     return (
                       <tr key={b.key}>
-                        <td style={{ fontWeight: 600 }}>{b.label}</td>
+                        <td style={{ fontWeight: 600 }}>{b.key === "undated" ? "Approval date not recorded" : b.label}</td>
                         <td className="numeric" style={{ textAlign: "right" }}>
-                          EGP {formatCurrency(b.revenue)}
+                          EGP {formatCurrency(b.billed)}
                         </td>
-                        <td
-                          className="numeric"
-                          style={{ textAlign: "right", color: "var(--clinic-success)" }}
-                        >
-                          EGP {formatCurrency(b.collected)}
-                        </td>
+                        <td className="numeric" style={{ textAlign: "right" }}>EGP {formatCurrency(b.patientPaid)}</td>
+                        <td className="numeric" style={{ textAlign: "right" }}>EGP {formatCurrency(b.approved)}</td>
+                        <td className="numeric" style={{ textAlign: "right", color: "var(--clinic-success)" }}>EGP {formatCurrency(b.reimbursed)}</td>
                         <td
                           className="numeric"
                           style={{ textAlign: "right", color: "var(--clinic-muted)" }}
                         >
                           EGP {formatCurrency(b.expenses)}
                         </td>
-                        <td
-                          className="numeric"
-                          style={{
-                            textAlign: "right",
-                            color: net >= 0 ? "var(--clinic-success)" : "var(--clinic-danger)",
-                            fontWeight: 700,
-                          }}
-                        >
+                        <td className="numeric" style={{ textAlign: "right", color: net >= 0 ? "var(--clinic-success)" : "var(--clinic-danger)", fontWeight: 700 }}>
                           EGP {formatCurrency(net)}
-                        </td>
-                        <td className="numeric" style={{ textAlign: "right" }}>
-                          <span
-                            className={`badge${
-                              rate >= 90
-                                ? " badge-active"
-                                : rate >= 75
-                                ? " badge-inv-partial"
-                                : " badge-overdue"
-                            }`}
-                          >
-                            {rate}%
-                          </span>
                         </td>
                       </tr>
                     );
@@ -411,6 +387,49 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           </div>
         </section>
       </div>
+      <section className="card analytics-table-card">
+        <div className="card-header">
+          <div>
+            <h2>Doctor commission shares</h2>
+            <p style={{ margin: "0.25rem 0 0", color: "var(--clinic-muted)", fontSize: "0.78rem" }}>
+              Non-draft invoice totals by issue date, including unpaid invoices; shares use each doctor&apos;s current commission rate.
+            </p>
+          </div>
+          <span style={{ fontSize: "0.75rem", color: "var(--clinic-muted)" }}>{data.periodLabel}</span>
+        </div>
+        <div className="table-wrap" style={{ margin: 0, border: "none", borderRadius: 0 }}>
+          <table className="data-table" aria-label="Doctor commission shares">
+            <thead>
+              <tr>
+                <th scope="col">Doctor</th>
+                <th scope="col" style={{ textAlign: "right" }}>Invoice total</th>
+                <th scope="col" style={{ textAlign: "right" }}>Commission rate</th>
+                <th scope="col" style={{ textAlign: "right" }}>Doctor share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.doctorShares.length === 0 ? (
+                <tr>
+                  <td colSpan={4} style={{ textAlign: "center", color: "var(--clinic-muted)", padding: "1.5rem" }}>
+                    No attributed invoices for {data.periodLabel.toLowerCase()}.
+                  </td>
+                </tr>
+              ) : (
+                data.doctorShares.map((doctor) => (
+                  <tr key={doctor.doctorId}>
+                    <td style={{ fontWeight: 600 }}>{doctor.doctorName}</td>
+                    <td className="numeric" style={{ textAlign: "right" }}>EGP {formatCurrency(doctor.invoiceTotal)}</td>
+                    <td className="numeric" style={{ textAlign: "right" }}>{doctor.commissionRate}%</td>
+                    <td className="numeric" style={{ textAlign: "right", fontWeight: 700 }}>
+                      EGP {formatCurrency(doctor.doctorShare)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

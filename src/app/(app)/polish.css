@@ -2503,13 +2503,13 @@
   color: var(--clinic-ink);
 }
 
-.integration-list {
+.settings-option-list {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
 }
 
-.integration-row {
+.settings-option-row {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -2519,13 +2519,13 @@
   background: var(--clinic-ground);
 }
 
-.int-icon {
+.settings-option-icon {
   font-size: 1.5rem;
   line-height: 1;
   flex-shrink: 0;
 }
 
-.int-info {
+.settings-option-info {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -2533,13 +2533,13 @@
   gap: 0.2rem;
 }
 
-.int-name {
+.settings-option-name {
   font-size: 0.9rem;
   font-weight: 650;
   color: var(--clinic-ink);
 }
 
-.int-desc {
+.settings-option-description {
   font-size: 0.78rem;
   color: var(--clinic-muted);
 }
@@ -2551,6 +2551,301 @@
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+}
+
+.patient-safety-summary {
+  border: 1px solid var(--clinic-hairline);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.25rem;
+  background: var(--clinic-surface);
+}
+
+.patient-safety-summary-alert {
+  border-color: #e7c98f;
+  background: #fffaf0;
+}
+
+.patient-safety-summary h2,
+.patient-timeline-heading h2,
+.patient-workspace-heading h2 {
+  margin: 0;
+  color: var(--clinic-ink);
+  font-size: 1.05rem;
+}
+
+.patient-safety-summary dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 0.85rem 0 0;
+}
+
+.patient-safety-summary dt {
+  color: var(--clinic-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.patient-safety-summary dd {
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.patient-clinical-workspace {
+  padding: 1.25rem;
+}
+
+.patient-workspace-heading,
+.patient-timeline-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.patient-workspace-heading p,
+.patient-timeline-heading p,
+.patient-workspace-note {
+  margin: 0.35rem 0 0;
+  color: var(--clinic-muted);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.patient-workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin-top: 1.25rem;
+}
+
+.patient-workspace-column,
+.patient-plan-approval {
+  min-width: 0;
+}
+
+.patient-workspace-column h3,
+.patient-plan-approval h3 {
+  margin: 0 0 0.65rem;
+  color: var(--clinic-ink);
+  font-size: 0.98rem;
+}
+
+.patient-workspace-form {
+  margin-top: 0.85rem;
+}
+
+.patient-attestation {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-height: 44px;
+  color: var(--clinic-ink);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.patient-attestation input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0.1rem 0 0;
+  flex: 0 0 auto;
+  accent-color: var(--clinic-teal);
+}
+
+.patient-form-success {
+  margin: 0.5rem 0;
+  color: var(--clinic-success);
+  font-size: 0.84rem;
+}
+
+.patient-workspace-readonly {
+  margin: 0.5rem 0;
+  color: var(--clinic-muted);
+  font-size: 0.84rem;
+}
+
+.patient-template-editor {
+  margin-top: 1rem;
+  border-top: 1px solid var(--clinic-hairline);
+  padding-top: 0.85rem;
+}
+
+.patient-template-editor summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--clinic-teal-deep);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.patient-record-list,
+.patient-timeline-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+.patient-record-list li {
+  border-top: 1px solid var(--clinic-hairline);
+  padding: 0.85rem 0;
+}
+
+.patient-record-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.patient-record-meta {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--clinic-ink);
+  font-size: 0.82rem;
+}
+
+.patient-record-meta time {
+  color: var(--clinic-muted);
+  font-size: 0.75rem;
+  text-align: end;
+}
+
+.patient-record-list li p {
+  margin: 0.45rem 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--clinic-ink);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.patient-record-tag {
+  display: inline-block;
+  margin-top: 0.35rem;
+  color: var(--clinic-muted);
+  font-size: 0.75rem;
+}
+
+.clinical-note-delete-form {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.clinical-note-delete-button {
+  min-height: 44px;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.78rem;
+}
+
+.patient-notes-more {
+  border-top: 1px solid var(--clinic-hairline);
+}
+
+.patient-notes-more summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--clinic-teal-deep);
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.patient-notes-more .patient-record-list,
+.patient-notes-more .patient-timeline-list {
+  margin-top: 0;
+}
+
+.patient-plan-approval {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--clinic-hairline);
+  padding-top: 1.25rem;
+}
+
+.patient-timeline-heading {
+  align-items: center;
+}
+
+.patient-timeline-heading>span {
+  color: var(--clinic-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.patient-timeline-list li {
+  display: grid;
+  grid-template-columns: minmax(9rem, 0.3fr) minmax(0, 1fr);
+  gap: 1rem;
+  border-top: 1px solid var(--clinic-hairline);
+  padding: 0.85rem 0;
+}
+
+.patient-timeline-list time {
+  color: var(--clinic-muted);
+  font-size: 0.78rem;
+}
+
+.patient-timeline-list li>div>span {
+  display: block;
+  color: var(--clinic-muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.patient-timeline-entry {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.patient-timeline-entry-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.patient-timeline-entry-content>span {
+  display: block;
+  color: var(--clinic-muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.patient-timeline-list strong {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.9rem;
+}
+
+.patient-timeline-list strong a {
+  color: var(--clinic-teal-deep);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+
+.patient-timeline-list p {
+  margin: 0.25rem 0 0;
+  color: var(--clinic-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.patient-timeline-entry .clinical-note-delete-form {
+  margin-top: 0.6rem;
 }
 
 /* ==========================================================
@@ -2775,6 +3070,8 @@
 .modal-info-banner {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.65rem;
   padding: 0.75rem 0.95rem;
   border-radius: var(--radius-sm);
@@ -2782,6 +3079,34 @@
   border: 1px solid rgba(8, 127, 128, 0.22);
   font-size: 0.82rem;
   color: var(--clinic-teal-deep);
+}
+
+.modal-vat-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--clinic-ink);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.modal-vat-switch:focus-visible {
+  outline: 2px solid var(--clinic-teal);
+  outline-offset: 2px;
+}
+
+.modal-vat-switch .toggle-switch {
+  display: block;
 }
 
 .modal-info-banner strong {
