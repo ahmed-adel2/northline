@@ -20,7 +20,7 @@ The application is a DentoRash dental-clinic platform. The current instance is b
 
 Prospective and current patients use the public site to understand the clinic, see the team and services, review a published pricelist, view case studies and testimonials, find contact details, and register a QR check-in.
 
-Public users must never be able to read clinical, financial, scheduling, or staff-only records.
+Public users must never receive clinical, financial, staff-only, or appointment-level records. The contact page may expose only free/busy availability slots, without patient or provider details.
 
 ### Clinic staff
 
@@ -52,30 +52,32 @@ The core operating loop is: find or register a patient, book a visit, check in, 
 - `/pricelist`: public procedure prices; hidden when `clinic_settings.public_pricelist` is false.
 - `/cases`: before/after case examples, clearly identified as demo data.
 - `/testimonials`: synthetic testimonials and feedback presentation.
-- `/loyalty-points`: loyalty points page; hidden when loyalty is disabled.
-- `/contact`: clinic address, phone, email, opening hours, Google Maps link, and WhatsApp/call actions.
+- `/loyalty-points`: authenticated patient hub for appointment/request status, visit dates, and opt-in in-app updates; the loyalty balance is hidden when loyalty is disabled.
+- `/contact`: clinic address, phone, email, opening hours, Google Maps link, WhatsApp/call actions, and database-backed appointment requests.
 - Sticky public header/footer, WhatsApp contact button, and responsive public layout.
 - `/checkin`: Clerk sign-in required; records an arrival and attempts to match it to a patient by email or phone.
 - `/sign-in` and `/sign-up`: Clerk-hosted account flows.
 
-The contact page reads clinic opening hours and the next 14 days of appointment availability. Visitors can choose a free 30-minute time and open a prefilled WhatsApp request; clinic staff confirm requests by creating or confirming an appointment in the calendar. WhatsApp still requires the visitor to send the prepared message.
+The contact page reads clinic opening hours and the next 14 days of appointment availability. A visitor can submit a 30-minute booking request to the database; it is not confirmed until staff review it in `/reservations`. Signed-in patients matched through a verified email address or phone number can review request status and visit dates, opt in to generic in-app updates, and request cancellation of their next future confirmed visit. Staff approve or decline cancellation requests. The patient hub does not expose clinical notes, diagnoses, invoices, payments, or patient balances. Confirmation and reminder entries are in-app only; there is no push, SMS, email, or WhatsApp automation.
 
 ### Staff system
 
 - `/dashboard`: today's appointments, waiting/in-progress counts, open tasks, active patient count, and due follow-ups.
-- `/patients`: searchable patient directory, filtering, registration, detail, edit, archive, and clinical/financial navigation.
-- `/calendar`: schedule views, appointment creation and editing, status, rooms, doctors, procedures, and date filtering.
+- `/patients`: searchable patient directory, filtering, registration, detail, edit, archive, allergy/medical-history safety information, clinical notes (including permission-checked deletion and collapsed older-note lists), consent evidence, plan approvals, and a patient timeline.
+- `/calendar`: schedule views, appointment creation and editing, status, rooms, doctors, procedures, date filtering, and overlap checks for assigned doctors and rooms.
+- `/reservations`: review and confirm/decline public booking requests and approve/decline cancellation requests.
 - `/tasks`: task creation, assignment, priorities, due dates, status updates, and patient-linked follow-ups.
-- `/clinical`: FDI tooth chart/odontogram, patient selection, tooth findings, and finding updates.
-- `/treatment-plans`: patient and doctor planning, itemized care stages, amounts, status, and plan updates.
+- `/clinical`: FDI tooth chart/odontogram, UUID-linked patients, current tooth findings, and append-only finding history.
+- `/treatment-plans`: patient and doctor planning, itemized care stages, amounts, status, plan updates, and versioned patient-approval evidence.
 - `/labs`: lab order tracking for partners, work types, tooth, dates, cost, and status.
-- `/invoices`: draft/issued/partial/paid/overdue invoice data, payment recording, editing, and PDF/print-oriented UI.
-- `/insurance`: insurance claim records, submission/approval/rejection states, and claim updates.
-- `/inventory`: stock items, categories, quantities, minimum levels, suppliers, costs, statuses, and restocking.
-- `/analytics`: all/daily/weekly/monthly/yearly practice analytics, revenue and collection views, patient status, top procedures, and CSV export.
-- `/qr`: clinic QR check-in content and arrival export.
+- `/invoices`: draft/issued/partial/paid/overdue invoice data, optional treating-doctor attribution, payment recording, editing, and PDF/print-oriented UI.
+- `/insurance`: insurance claim records, submission/approval/rejection states, and recorded reimbursement receipts.
+- `/inventory`: stock items, categories, quantities, minimum levels, suppliers, costs, statuses, restocking, and a movement history for opening balances, receipts, adjustments, consumption, and expiry write-offs.
+- `/expenses`: owner-only entry and review of actual recorded clinic expenses.
+- `/analytics`: all/daily/weekly/monthly/yearly practice analytics, billed invoices, patient payments, insurer approvals, reimbursement receipts, recorded expenses, doctor commission shares, patient status, top procedures, and CSV export.
+- `/qr`: clinic QR check-in content and a date-bounded, minimized, audited arrival export.
 - `/staff`: staff and doctor profiles, roles, specialties, availability, branch assignment, and commission fields.
-- `/settings`: clinic identity, opening hours, public pricelist, loyalty availability, and integration status display.
+- `/settings`: clinic identity, opening hours, public pricelist, and loyalty availability.
 
 The route set is not a placeholder: pages are backed by Drizzle queries and many include server actions for mutations.
 
@@ -85,32 +87,38 @@ The database is PostgreSQL/Supabase through Drizzle. Core namespaces currently i
 
 - Branches and staff
 - Patients and patient arrivals
-- Appointments and tasks
+- Appointments, booking reservations, patient notifications, and tasks
 - Audit logs
 - Invoices
+- Expense entries and insurance reimbursement receipts
 - Treatment plans
-- Inventory
+- Inventory items and stock movements
 - Lab orders
 - Insurance claims
 - Tooth findings
+- Clinical notes and tooth-finding history
+- Versioned consent templates and patient consent evidence
+- Immutable treatment-plan approval snapshots
 - Clinic settings
 - Doctor monthly salaries
 
 Every table enables PostgreSQL RLS. The server-only Postgres pooler role is used by application code, with no client REST access intended. New tables and schema changes must preserve the RLS convention and enable RLS explicitly.
 
-Each main business table participates in the demo lifecycle through `is_demo` and timestamps. `tooth_findings.patient_id` is currently a text identifier in the schema and should be treated carefully until migrated to a UUID foreign key.
+Clinical notes, consent records, consent template versions, tooth-finding history, and treatment-plan approval snapshots use patient/staff relationships and enable RLS. `tooth_findings.patient_id` is a UUID foreign key; the migration translates existing UUID strings and stable `P-###` codes and stops if any value cannot be matched.
+
+Consent templates contain clinic-authored text only. Staff can record that a paper signature was checked or an in-person signature was witnessed, with signer identity, time, staff witness, and the exact template version snapshot. The workflow does not collect an electronic signature or provide legal wording.
 
 ## Authentication and Authorization
 
 - Clerk supplies public/patient and staff authentication.
 - Clerk middleware protects every route except the explicit public route matcher.
-- Staff access additionally requires a Northline organization/admin relationship and a matching active staff row.
+- Staff access requires Northline organization membership (admin role is not required) and a matching active staff row. The linked app staff role controls permissions; roster and payroll reads are owner-only.
 - `src/lib/auth.ts` resolves `{ userId, name, role, staffId }` and exposes permission checks.
 - Owner bypasses module permission checks.
 - Patient, appointment, task, clinical, invoice, lab, inventory, settings, staff, and export permissions are centralized in `PERMS`.
 - Mutations must call `requirePerm(...)` server-side; UI hiding alone is insufficient.
 
-## Integration Status
+## Implemented Services
 
 Shipped or directly configured:
 
@@ -123,21 +131,14 @@ Shipped or directly configured:
 - Audit log infrastructure
 - Local public media and Next.js image/video assets
 
-Configured as demo status/UI or not yet production-integrated:
-
-- Resend email
-- WhatsApp Business Cloud API
-- Google Calendar/Drive
-- Cloudflare R2 file storage
-- AI assistant
-- Production payment provider
-
-The settings page may show these integration cards, but displaying a "connected" state does not itself prove that a live provider integration exists.
-
 ## Pricing and Billing Rules
 
 - Numeric invoice amounts are stored as PostgreSQL numeric values and formatted in the clinic's configured currency.
-- Invoice creation currently applies a 14% tax in the server action.
+- Published pricing and invoice creation use a consistent 14% VAT rate where VAT applies; invoice VAT remains optional and the selected tax and resulting total are stored on the invoice.
+- Analytics separates billed invoice totals, invoice-level patient payments, insurer-approved amounts, recorded insurer reimbursements, and ledger-recorded expenses. Approved claims are not treated as cash received, and no percentage-based expense estimate is used.
+- Patient payments have no independent payment-date ledger and are grouped by invoice issue date in analytics. Legacy claims without a recorded approval date are shown as undated in All History.
+- Doctor commission shares and monthly salary calculations use each doctor's assigned non-draft invoice totals by invoice issue month; unpaid invoices are included, and the current doctor commission rate is applied.
+- Completed appointment counts remain activity data and do not add a second commission amount for work already invoiced. Payments and insurance approvals are collection tracking, not additional commissionable revenue.
 - `createInvoice` snapshots a consultation item and issued totals.
 - `updateInvoice` recalculates balance against amounts already paid and prevents totals below paid amounts.
 - Payment recording increments paid and recalculates balance/status.
@@ -168,8 +169,11 @@ One-clinic deployment identity comes from configuration, not a runtime tenant ro
 - No PWA or offline production guarantee.
 - English is the implemented UI; RTL/Arabic is deferred.
 - WhatsApp automation requires a real Cloud API integration. The current application provides `wa.me`/contact links and QR behavior.
+- Patient updates are in-app only and require the patient to opt in; there is no push, SMS, email, WhatsApp, or background delivery integration.
+- Inventory history begins with an opening-balance snapshot for existing stock; prior movements cannot be reconstructed, and procedure-level material costing is not automated.
+- The expense ledger records actual entries but is not a full accounting, procurement, or payroll system.
 - CRM/loyalty/automation may have public or partial UI concepts, but are not equivalent to production-integrated services.
-- There is no full payroll, treasury, consent/signature, R2 attachment, or AI assistant implementation unless explicitly added later.
+- There is no full payroll, treasury, electronic signature, patient-file/image upload, or AI assistant implementation unless explicitly added later. Media association remains deferred until a real storage provider is configured.
 - Legal copy, real product pricing, production payment terms, and real patient outcome claims have not been provided.
 
 ## Product Principles

@@ -105,9 +105,12 @@ Numeric currency columns are strings at runtime. Convert with `Number(...)` only
 - Public routes are explicitly listed in `src/middleware.ts`.
 - Internal routes pass through Clerk middleware and then `getSession()`/`requirePerm(...)`.
 - Resolve staff identity through `getSession()`; do not infer the role from an email or query parameter.
+- Require Northline organization membership plus an active linked staff row; the Clerk organization role does not replace the app role or permission checks.
+- Northline organization members must not be resolved as patient-portal users.
+- Keep roster and payroll reads owner-only; separate them from general staff access.
 - Call `requirePerm(...)` for every mutating server action.
 - Owner bypasses permission tables but staff row linkage is still required.
-- Do not expose public staff, patient, appointment, invoice, or audit records.
+- Do not expose staff-only or appointment-level records publicly; keep the patient hub on its explicit allowlist.
 
 ## Mutations and Audit
 
@@ -140,9 +143,10 @@ Public routes may show:
 - clinic identity and contact information;
 - services and published prices;
 - public team/cases/testimonials;
-- a check-in page and account prompts.
+- a check-in page and account prompts;
+- patient-owned appointment/request dates and statuses, opt-in generic in-app notices, and loyalty points after verified contact matching.
 
-Public routes must not query or serialize patient records, staff schedules, balances, invoices, chart findings, or audit logs.
+Public routes must not expose clinical records, invoices, payments, financial balances, staff-only schedules, or audit logs. Contact availability may reveal only free/busy slots, never appointment-level or provider details. The patient hub must remain an explicit allowlist, not a general patient-record view.
 
 Internal pages must use `getSession()` or `requirePerm(...)` directly or through their layout.
 

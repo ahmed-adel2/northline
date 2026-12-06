@@ -33,6 +33,8 @@ The source of truth is `src/style/globals.css`, with public-shell and internal-s
 
 Additional semantic colors and badges are defined directly in the surface CSS. Keep additions in the existing token family and add Tailwind theme mappings when they become reusable.
 
+The public shell overrides `--clinic-muted` to `#40595c` for stronger text contrast; the shared internal token remains `#586f72`.
+
 ### Tailwind theme
 
 `src/style/globals.css` maps `--color-ground`, `--color-surface`, `--color-ink`, `--color-ink-secondary`, `--color-hairline`, `--color-clinical-teal`, `--color-clinical-teal-deep`, and `--color-clinical-teal-tint`. Preserve these names for reused surfaces.
@@ -102,6 +104,7 @@ The public header has nav, account/public-site actions, and a demo banner. The W
 
 - `Sidebar`, `TopBar`, `MobileNav`
 - `PatientForm`, `AppointmentForm`, `TaskForm`
+- Patient clinical workspace: safety information, clinical notes, consent evidence, plan approval, and a stacked activity timeline.
 - `ConfirmButton`
 - `ExportAnalyticsButton`
 
@@ -112,6 +115,8 @@ Client-side feature implementations live beside their route:
 - page components for DB reads and layout
 
 Keep this Server/Client split: fetch and authorization in server components/actions; only place `"use client"` on components that need state, browser APIs, or event handlers.
+
+Patient workspaces use two columns on wide screens and a single readable column on tablet/mobile; timeline records stack dates above summaries on narrow screens.
 
 ### Buttons
 
@@ -161,7 +166,7 @@ Existing entrance animations:
 - soft pulse
 - treatment-plan reveal
 
-Motion must be purposeful and brief. The global reduced-motion media rule sets animation and transition durations to `0.01ms` and disables smooth scrolling.
+Motion must be purposeful and brief. The global reduced-motion media rule removes animations and transitions and disables smooth scrolling.
 
 Do not add autoplay, perpetual decorative animation, or motion that hides critical content.
 

@@ -8,23 +8,26 @@ Northline is a Next.js 16 dental-clinic application built on the DentoRash templ
 - Responsive clinic header/footer and sticky WhatsApp action
 - Public clinic settings for name, address, phone, email, opening hours, pricelist, and loyalty
 - Clerk-backed patient check-in/arrival registration
-- Contact-page availability from clinic opening hours and active calendar appointments; WhatsApp requests open with a prefilled message
+- Contact-page availability and database-backed booking requests; staff review requests in a reservation queue
+- Authenticated patient hub for appointment/request status, visit dates, opt-in in-app updates, and loyalty points (no clinical or financial record exposure)
 
 ### Staff system
 
 - Dashboard and today's appointment overview
-- Patient directory, patient profiles, registration, editing, and archival
-- Appointment calendar and appointment CRUD
+- Patient directory, patient profiles, registration, editing, archival, medical history/allergy alerts, clinical notes (deletion and collapsed older-note lists), consent evidence, and a linked activity timeline
+- Appointment calendar and appointment CRUD with overlap checks for assigned doctors and rooms
+- Booking and cancellation request queue
 - Tasks and follow-ups
-- FDI tooth chart/odontogram
-- Treatment plans
+- FDI tooth chart/odontogram with UUID-linked patients and finding history
+- Treatment plans with versioned patient-approval evidence
 - Lab orders
-- Invoices and recorded payments
-- Insurance claims
-- Inventory
-- Practice analytics and CSV export
-- QR check-in and arrival export
-- Staff management
+- Invoices with optional treating-doctor attribution and recorded payments
+- Insurance claims and recorded reimbursement receipts
+- Inventory with a stock movement ledger
+- Owner-only expense ledger
+- Practice analytics with separated billed, paid, approved, reimbursed, and recorded-expense totals, doctor commission shares, and CSV export
+- QR check-in and date-bounded, minimized, audited arrival export
+- Staff management and monthly doctor salary calculations from attributed invoice totals
 - Clinic settings
 - Audit log infrastructure
 
@@ -85,7 +88,7 @@ pnpm db:wipe-demo
 `src/lib/auth.ts` requires:
 
 1. a signed-in Clerk user;
-2. membership/admin status in the configured Northline organization;
+2. membership in the configured Northline organization (organization-admin status is not required);
 3. an active matching `staff_members` row.
 
 Roles are:
@@ -94,7 +97,7 @@ Roles are:
 - `dentist`
 - `receptionist`
 
-The matching row can already carry `clerk_user_id`, or bind by one matching verified primary email. Active staff without a matching organization/staff record receive `/403`.
+The matching row can already carry `clerk_user_id`, or bind by one matching verified primary email. Active staff without a matching organization/staff record receive `/403`. The linked application role controls permissions; roster and payroll reads are owner-only. Northline organization members are not treated as patient-portal users.
 
 ## Development
 
@@ -106,7 +109,7 @@ Open `http://localhost:3000`.
 
 Public routes include `/`, `/about`, `/services`, `/team`, `/pricelist`, `/cases`, `/testimonials`, `/loyalty-points`, `/contact`, `/checkin`, `/sign-in`, and `/sign-up`.
 
-Staff routes start at `/dashboard` and include `/patients`, `/calendar`, `/tasks`, `/clinical`, `/treatment-plans`, `/labs`, `/invoices`, `/insurance`, `/inventory`, `/analytics`, `/qr`, `/staff`, and `/settings`.
+Staff routes start at `/dashboard` and include `/patients`, `/calendar`, `/reservations`, `/tasks`, `/clinical`, `/treatment-plans`, `/labs`, `/invoices`, `/insurance`, `/expenses`, `/inventory`, `/analytics`, `/qr`, `/staff`, and `/settings`.
 
 ## Validation
 
@@ -137,15 +140,17 @@ For UI work, also verify:
 - Add real legal copy and privacy/terms routes if required.
 - Replace demo media with licensed clinic media.
 - Configure and verify production Clerk, Supabase, and hosting credentials.
-- Enable production payment/email/storage integrations only after credentials are implemented.
 
 ## Current Limitations
 
-- Appointment requests open a prefilled WhatsApp message; the visitor must send it, and the clinic confirms the time in the staff calendar.
-- Settings integration statuses are display data, not proof of live provider connectivity.
+- Booking requests are not instant bookings. The clinic must confirm them in the staff reservation queue.
+- Patient cancellation is a request for staff review and does not change the appointment until approved.
+- Appointment confirmation and reminder notices appear only in the opted-in patient's in-app account; push, SMS, email, WhatsApp automation, and background delivery are not implemented.
+- Consent wording must be entered by the clinic. Staff can record checked paper or witnessed in-person signatures; electronic signing and scanned-file uploads are not implemented.
 - WhatsApp uses direct links rather than WhatsApp Cloud automation.
-- Analytics uses a 32% estimated expense calculation when no expense ledger exists.
-- R2, Resend, Google integrations, AI, and production payment providers require implementation.
+- Analytics includes only expenses entered in the owner-only expense ledger. Patient payments are grouped by invoice issue date because payments do not have a separate payment-date ledger; legacy insurance approvals without a recorded date appear as undated in All History.
+- Existing inventory is initialized with an opening-balance movement; historical receipts, usage, and adjustments cannot be reconstructed. Procedure-level material costing is not automated.
+- Consent signatures are recorded as staff-witnessed evidence only; clinics must supply approved text and retain any paper originals under their own policy.
 - Arabic/RTL is structurally deferred.
 - PWA/offline operation is not implemented.
 

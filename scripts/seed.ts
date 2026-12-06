@@ -182,8 +182,10 @@ async function main() {
       { patientId: "P-002", tooth: 46, status: "missing", notes: "Extracted" },
     ];
     for (const f of findings) {
+      const patientId = patIds.get(f.patientId);
+      if (!patientId) throw new Error(`Missing patient for odontogram seed: ${f.patientId}`);
       await sql`insert into tooth_findings (patient_id, tooth, status, notes, is_demo)
-        values (${f.patientId}, ${f.tooth}, ${f.status}, ${f.notes}, true)`;
+        values (${patientId}, ${f.tooth}, ${f.status}, ${f.notes}, true)`;
     }
     console.log(`Seeded ${findings.length} tooth_findings.`);
   }
