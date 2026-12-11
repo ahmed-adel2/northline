@@ -74,12 +74,31 @@ function CheckIcon() {
 }
 
 function formatDate(date: string) {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : date;
+}
+
+function formatWeekdayDate(date: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
+  if (!match) return formatDate(date);
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsedDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsedDate.getUTCFullYear() !== year ||
+    parsedDate.getUTCMonth() !== month - 1 ||
+    parsedDate.getUTCDate() !== day
+  ) {
+    return formatDate(date);
+  }
+
+  const weekday = new Intl.DateTimeFormat("en", {
     timeZone: "UTC",
-  });
+    weekday: "long",
+  }).format(parsedDate);
+  return `${weekday}, ${formatDate(date)}`;
 }
 
 function getCalendarDateParts(date: string) {
@@ -91,11 +110,10 @@ function getCalendarDateParts(date: string) {
 }
 
 function formatTime(time: string) {
-  return new Date(`2000-01-01T${time}:00Z`).toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
+  const match = /^(\d{2}):(\d{2})/.exec(time);
+  if (!match) return time;
+  const hour = Number(match[1]);
+  return `${hour % 12 || 12}:${match[2]} ${hour >= 12 ? "PM" : "AM"}`;
 }
 
 function formatTimeRange(time: string) {
@@ -145,7 +163,13 @@ export function ContactClient({
   availability: ContactAvailabilityDay[];
   signedIn: boolean;
   accountLinked: boolean;
-  nextVisit: { id: string; date: string; time: string; cancellationPending: boolean } | null;
+  nextVisit: {
+    id: string;
+    date: string;
+    time: string;
+    doctorName: string | null;
+    cancellationPending: boolean;
+  } | null;
 }) {
   const [step, setStep] = useState(0);
   const [selectedTime, setSelectedTime] = useState<SelectedTime | null>(null);
@@ -389,8 +413,11 @@ export function ContactClient({
                           )}
                         </div>
                         <div className="next-visit-date-copy">
-                          <time className="next-visit-date" dateTime={nextVisit.date}>{formatDate(nextVisit.date)}</time>
+                          <time className="next-visit-date" dateTime={nextVisit.date}>{formatWeekdayDate(nextVisit.date)}</time>
                           <time className="next-visit-time" dateTime={`${nextVisit.date}T${nextVisit.time}`}>{formatTime(nextVisit.time)}</time>
+                          <p className="next-visit-doctor">
+                            <span>Assigned doctor:</span> {nextVisit.doctorName ?? "Not assigned"}
+                          </p>
                         </div>
                       </div>
                       {nextVisit.cancellationPending ? null : confirmCancel ? (
@@ -512,12 +539,12 @@ export function ContactClient({
                   </a>
                 )}
                 {accountLinked ? (
-                  <p className="appointment-confirmation-note">You can review request status and opt in to in-app appointment updates in your patient account.</p>
+                  <p className="appointment-confirmation-note">You can review request status and opt in to in-app appointment updates in your account.</p>
                 ) : (
                   <p className="appointment-confirmation-note">Sign in with the account linked to your patient record to review appointment updates. In-app updates do not send messages outside the portal.</p>
                 )}
                 <Link className="button button-primary submit-button" href={accountLinked ? "/loyalty-points" : "/sign-in?redirect_url=%2Floyalty-points"}>
-                  {accountLinked ? "Open patient account" : "Sign in to patient account"} <ArrowUpRight />
+                  {accountLinked ? "Open loyalty points" : "Sign in to view Loyalty Points"} <ArrowUpRight />
                 </Link>
               </div>}
 

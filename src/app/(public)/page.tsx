@@ -57,8 +57,8 @@ export default async function Home() {
         <div className="hero-copy">
           <h1 id="hero-title">Dental care, made <em>clear.</em></h1>
           <p className="hero-description">
-            Thoughtful dentistry starts with listening. This example shows how a clinic can
-            explain care, choices, and what to do next.
+            Your care starts with a conversation. We listen to your concerns, explain
+            your options clearly, and guide you through every next step.
           </p>
           <div className="hero-actions">
             <a className="button button-primary" href="/contact">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { fmtDateTime } from "@/lib/format";
 import Link from "next/link";
 import { saveToothCondition } from "./actions";
 import { ToothFinding } from "@/db";
@@ -144,14 +145,14 @@ export function ClinicalClient({
             <span>FDI World Dental Federation Notation</span>
           </div>
           <h1>Odontogram &amp; Tooth Chart</h1>
-          <p className="page-header-sub">Interactive anatomical charting, diagnostics, and findings synced to Supabase</p>
+          <p className="page-header-sub">Interactive anatomical charting, diagnostics, and findings synced to Database</p>
         </div>
         <div className="header-actions">
           <button
             type="button"
             className="button button-secondary"
             onClick={() => {
-              setPrintDate(new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" }).format(new Date()));
+              setPrintDate(fmtDateTime(new Date()));
               document.body.classList.add("printing-clinical-chart");
               window.addEventListener("afterprint", () => document.body.classList.remove("printing-clinical-chart"), { once: true });
               window.setTimeout(() => window.print(), 50);
@@ -373,7 +374,7 @@ export function ClinicalClient({
 
             <div className="tooth-detail-body">
               <p style={{ margin: "0 0 0.85rem", fontSize: "0.82rem", color: "var(--clinic-muted)" }}>
-                Click a status below to change finding for tooth #{activeTooth} and save to Supabase:
+                Click a status below to change finding for tooth #{activeTooth} and save to Database:
               </p>
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                 {(Object.keys(statusLabels) as ToothCondition[]).map((cond) => {

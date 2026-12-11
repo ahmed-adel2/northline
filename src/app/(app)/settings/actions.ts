@@ -1,7 +1,7 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { clinicSettings, getDb } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
@@ -51,6 +51,7 @@ export async function updateClinicSettings(formData: FormData) {
     await logAudit(s, { action: "create", entity: "settings", entityId: updated.id, after: updated });
   }
 
+  revalidateTag("clinic-settings", { expire: 0 });
   revalidatePath("/settings");
   revalidatePath("/", "layout");
   revalidatePath("/contact");
@@ -112,6 +113,7 @@ export async function updateOpeningHours(openingHours: OpeningHour[]) {
     });
   }
 
+  revalidateTag("clinic-settings", { expire: 0 });
   revalidatePath("/settings");
   revalidatePath("/contact");
   revalidatePath("/", "layout");
@@ -151,6 +153,7 @@ export async function setPublicPricelistAvailability(enabled: boolean) {
     });
   }
 
+  revalidateTag("clinic-settings", { expire: 0 });
   revalidatePath("/settings");
   revalidatePath("/contact");
   revalidatePath("/", "layout");
@@ -188,6 +191,7 @@ export async function setLoyaltyAvailability(enabled: boolean) {
     });
   }
 
+  revalidateTag("clinic-settings", { expire: 0 });
   revalidatePath("/settings");
   revalidatePath("/", "layout");
   revalidatePath("/loyalty-points");

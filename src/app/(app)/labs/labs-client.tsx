@@ -108,7 +108,7 @@ export function LabsClient({
             <span>Dental Laboratory Tracking</span>
           </div>
           <h1>Lab Work Orders</h1>
-          <p className="page-header-sub">{orders.length} total orders · {inProgress.length} active in fabrication · Synced to Supabase database</p>
+          <p className="page-header-sub">{orders.length} total orders · {inProgress.length} active in fabrication · Synced to database</p>
         </div>
         <div className="header-actions">
           <button type="button" className="button button-primary" onClick={() => setIsModalOpen(true)}>

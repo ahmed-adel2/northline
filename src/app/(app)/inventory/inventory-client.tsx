@@ -107,7 +107,7 @@ export function InventoryClient({ initialItems }: { initialItems: InventoryItem[
             <span>Stock &amp; Sterilization Supplies</span>
           </div>
           <h1>Dental Inventory</h1>
-          <p className="page-header-sub">Biomaterials, restorative composites, instruments, and reorder thresholds synced to Supabase</p>
+          <p className="page-header-sub">Biomaterials, restorative composites, instruments, and reorder thresholds synced to Database</p>
         </div>
         <div className="header-actions">
           <button type="button" className="button button-primary" onClick={() => setIsAddModalOpen(true)}>

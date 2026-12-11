@@ -297,8 +297,8 @@ export default function Services({ showPricelist }: { showPricelist: boolean }) 
               Book consultation <ArrowUpRight strokeWidth={1.8} />
             </Link>
             {showPricelist && (
-              <Link href="/pricelist" className="button button-outline">
-                View transparent pricelist →
+              <Link href="/team" className="button button-outline">
+                View our Doctors →
               </Link>
             )}
           </div>

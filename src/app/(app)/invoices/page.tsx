@@ -1,12 +1,12 @@
 import { asc, desc, inArray, isNull } from "drizzle-orm";
-import { getSession } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { clinicSettings, getDb, invoices, patients, staffMembers } from "@/db";
 import { InvoicesClient } from "./invoices-client";
 
 export const metadata = { title: "Invoices & Billing — Northline Dental Clinic" };
 
 export default async function InvoicesPage() {
-  await getSession();
+  await requirePerm("invoices:write");
   const db = getDb();
 
   const [invoicesRows, patientsRows, settingsRows, doctorsRows] = await Promise.all([

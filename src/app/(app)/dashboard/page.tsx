@@ -3,6 +3,7 @@ import { and, asc, count, eq, isNull, lte, ne } from "drizzle-orm";
 import { appointments, getDb, patients, staffMembers, tasks } from "@/db";
 import { getSession } from "@/lib/auth";
 import { fmtDate, fmtTime, patientCode, todayISO } from "@/lib/format";
+import { getOpenRequestCount } from "@/lib/staff-counts";
 
 export const metadata = { title: "Dashboard — Northline Dental Clinic" };
 
@@ -11,7 +12,7 @@ export default async function Dashboard() {
   const today = todayISO();
   const db = getDb();
 
-  const [todays, [{ pts }], [{ open }], dueTasks] = await Promise.all([
+  const [todays, [{ pts }], [{ open }], dueTasks, pendingRequests] = await Promise.all([
     db
       .select({ a: appointments, patient: patients.fullName, no: patients.patientNo, doctor: staffMembers.fullName })
       .from(appointments)
@@ -27,8 +28,10 @@ export default async function Dashboard() {
       .where(and(ne(tasks.status, "done"), lte(tasks.dueDate, today)))
       .orderBy(asc(tasks.dueDate))
       .limit(5),
+    session.role !== "dentist" ? getOpenRequestCount() : Promise.resolve(0),
   ]);
 
+  const requestCount = pendingRequests ?? 0;
   const waiting = todays.filter((t) => t.a.status === "checked-in").length;
   const inProgress = todays.filter((t) => t.a.status === "in-progress").length;
   const done = todays.filter((t) => t.a.status === "completed").length;
@@ -93,6 +96,12 @@ export default async function Dashboard() {
           </Link>
         </div>
       </div>
+
+      {requestCount > 0 && session.role !== "dentist" && (
+        <Link href="/reservations" className="button button-primary" style={{ marginBottom: "1rem" }}>
+          {requestCount} patient request{requestCount === 1 ? "" : "s"} awaiting review →
+        </Link>
+      )}
 
       {/* ── KPI Cards ─────────────────────────────────────── */}
       <div className="kpi-grid kpi-grid-4">

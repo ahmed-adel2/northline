@@ -91,7 +91,7 @@ export async function setPortalNotificationsEnabled(_: FormState, formData: Form
           appointmentId: appointment.id,
           kind: "appointment-reminder",
           title: "Appointment reminder",
-          message: "An upcoming appointment reminder is scheduled in your patient account.",
+          message: "An upcoming appointment reminder is scheduled in your account.",
           scheduledAt,
         }).onConflictDoNothing();
       }

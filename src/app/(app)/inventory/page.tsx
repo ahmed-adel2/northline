@@ -26,8 +26,7 @@ export default async function InventoryPage() {
     })
       .from(inventoryMovements)
       .innerJoin(inventoryItems, eq(inventoryMovements.itemId, inventoryItems.id))
-      .orderBy(desc(inventoryMovements.occurredAt))
-      .limit(100),
+    .orderBy(desc(inventoryMovements.occurredAt)),
   ]);
 
   return (

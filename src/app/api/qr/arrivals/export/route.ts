@@ -2,7 +2,7 @@ import { and, desc, gte, lt } from "drizzle-orm";
 import { getDb, patientArrivals } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
-import { addDays, clinicDateKey, clinicDateTimeToDate, csvCell } from "@/lib/format";
+import { addDays, clinicDateKey, clinicDateTimeToDate, csvCell, fmtDate } from "@/lib/format";
 
 const TIME_ZONE = "Africa/Cairo";
 
@@ -48,13 +48,13 @@ export async function GET(request: Request) {
     "Matched to patient record",
   ];
   const rows = arrivals.map((arrival) => {
-    const date = clinicDateKey(arrival.arrivedAt, TIME_ZONE);
-    const time = new Intl.DateTimeFormat("en-GB", {
+    const dateKey = clinicDateKey(arrival.arrivedAt, TIME_ZONE);
+    const date = fmtDate(dateKey);
+    const time = new Intl.DateTimeFormat("en-US", {
       timeZone: TIME_ZONE,
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
       second: "2-digit",
-      hourCycle: "h23",
     }).format(arrival.arrivedAt);
 
     return [date, time, arrival.patientId !== null ? "Yes" : "No"].map(csvCell).join(",");

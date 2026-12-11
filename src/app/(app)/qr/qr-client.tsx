@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { clinicDateKey } from "@/lib/format";
+import { clinicDateKey, fmtDate } from "@/lib/format";
 import { generateQrMatrix, qrSvgPath } from "@/lib/qr";
 import { addArrivalAsPatient } from "./actions";
 
@@ -27,13 +27,9 @@ function groupArrivalsByDate(arrivals: ArrivalItem[]) {
     groups.set(key, [...(groups.get(key) ?? []), arrival]);
   }
 
-  const dateLabel = new Intl.DateTimeFormat("en-US", {
-    timeZone: ARRIVAL_TIME_ZONE,
-    dateStyle: "full",
-  });
   return Array.from(groups, ([dateKey, items]) => ({
     dateKey,
-    dateLabel: dateLabel.format(new Date(items[0].arrivedAtIso)),
+    dateLabel: fmtDate(dateKey),
     items,
   }));
 }

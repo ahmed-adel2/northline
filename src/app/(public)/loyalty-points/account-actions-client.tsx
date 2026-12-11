@@ -19,7 +19,7 @@ export function PatientNotificationPreference({ enabled }: { enabled: boolean })
         {state.error && <p role="alert">{state.error}</p>}
         {state.ok && <p role="status">Your preference has been updated.</p>}
       </div>
-      <button className="button button-secondary" type="submit" disabled={pending}>
+      <button className="button button-outline border-green-600" type="submit" disabled={pending}>
         {pending ? "Saving…" : enabled ? "Turn off updates" : "Turn on updates"}
       </button>
     </form>
@@ -35,7 +35,7 @@ export function MarkPatientNotificationRead({ notificationId }: { notificationId
   return (
     <form action={action}>
       <input type="hidden" name="notificationId" value={notificationId} />
-      <button className="button button-secondary" type="submit" disabled={pending}>
+      <button className="button button-link border-green-600" type="submit" disabled={pending}>
         {pending ? "Saving…" : "Mark viewed"}
       </button>
       {state.error && <p role="alert">{state.error}</p>}

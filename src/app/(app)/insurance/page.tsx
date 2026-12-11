@@ -29,7 +29,6 @@ export default async function InsurancePage() {
         .from(insuranceReimbursements)
         .innerJoin(insuranceClaims, eq(insuranceClaims.id, insuranceReimbursements.claimId))
         .orderBy(desc(insuranceReimbursements.paidDate), desc(insuranceReimbursements.createdAt))
-        .limit(100)
     : [];
 
   return (

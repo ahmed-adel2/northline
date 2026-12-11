@@ -1,17 +1,130 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { formatCurrency, fmtDate as formatDate } from "@/lib/format";
+import { addDays, downloadCsv, formatCurrency, fmtDate as formatDate, todayISO } from "@/lib/format";
 import { ArrowUpRight } from "@/components/icons";
 import { createInsuranceClaim, approveInsuranceClaim, recordInsuranceReimbursement, updateInsuranceClaim } from "./actions";
 import type { InsuranceClaim, InsuranceReimbursement } from "@/db";
 
 const CLAIM_FILTERS = ["All", "submitted", "approved", "partial", "rejected", "draft"];
+const CLAIM_HISTORY_LIMIT = 10;
+
+type ClaimHistoryRange = "last-week" | "last-month" | "all-history";
 
 type ReimbursementRow = Pick<InsuranceReimbursement, "id" | "claimId" | "paidDate" | "amount" | "reference"> & {
   claimNo: string;
 };
+
+function InsuranceClaimActions({
+  claim,
+  canApprove,
+  onEdit,
+  onApprove,
+}: {
+  claim: InsuranceClaim;
+  canApprove: boolean;
+  onEdit: () => void;
+  onApprove: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuId = `claim-actions-${claim.id}`;
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !containerRef.current?.contains(event.target) &&
+        !menuRef.current?.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    const closeOnViewportChange = () => setOpen(false);
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("scroll", closeOnViewportChange, true);
+    window.addEventListener("resize", closeOnViewportChange);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("scroll", closeOnViewportChange, true);
+      window.removeEventListener("resize", closeOnViewportChange);
+    };
+  }, [open]);
+
+  const toggleMenu = () => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+
+    const bounds = triggerRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    const menuWidth = 144;
+    const menuHeight = canApprove ? 88 : 48;
+    const left = Math.max(8, Math.min(bounds.right - menuWidth, window.innerWidth - menuWidth - 8));
+    const top = bounds.bottom + menuHeight + 8 <= window.innerHeight
+      ? bounds.bottom + 6
+      : Math.max(8, bounds.top - menuHeight - 6);
+    setMenuPosition({ top, left });
+    setOpen(true);
+  };
+
+  return (
+    <div className="insurance-actions-menu" ref={containerRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="insurance-actions-trigger"
+        aria-label={`More actions for claim ${claim.claimNo}`}
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={toggleMenu}
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="19" cy="12" r="1.8" />
+        </svg>
+      </button>
+      {open && menuPosition && typeof document !== "undefined" && createPortal(
+        <div
+          ref={menuRef}
+          id={menuId}
+          className="insurance-actions-popover"
+          role="group"
+          aria-label={`Actions for claim ${claim.claimNo}`}
+          style={{ position: "fixed", top: menuPosition.top, left: menuPosition.left, right: "auto", bottom: "auto" }}
+        >
+          <button type="button" className="button button-secondary" onClick={() => { setOpen(false); onEdit(); }}>
+            Edit
+          </button>
+          {canApprove && (
+            <button type="button" className="button button-primary" onClick={() => { setOpen(false); onApprove(); }}>
+              Approve
+            </button>
+          )}
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
 
 export function InsuranceClient({
   initialClaims,
@@ -29,6 +142,9 @@ export function InsuranceClient({
   const [reimbursements, setReimbursements] = useState(initialReimbursements);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [historyExportRange, setHistoryExportRange] = useState<ClaimHistoryRange>("all-history");
+  const [showInsuranceOverflowHint, setShowInsuranceOverflowHint] = useState(false);
+  const insuranceTableWrapRef = useRef<HTMLDivElement>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [newClaimError, setNewClaimError] = useState("");
@@ -37,6 +153,7 @@ export function InsuranceClient({
   const [reimbursementSaving, setReimbursementSaving] = useState(false);
   const [reimbursementSuccess, setReimbursementSuccess] = useState("");
   const [editingClaim, setEditingClaim] = useState<InsuranceClaim | null>(null);
+  const [referenceHistoryClaim, setReferenceHistoryClaim] = useState<InsuranceClaim | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState("");
   const [editValues, setEditValues] = useState({
@@ -64,6 +181,81 @@ export function InsuranceClient({
       return matchSearch && matchStatus;
     });
   }, [claims, search, statusFilter]);
+  const visibleClaims = filteredClaims.slice(0, CLAIM_HISTORY_LIMIT);
+
+  const { reimbursementsByClaim, reimbursedByClaim } = useMemo(() => {
+    const byClaim = new Map<string, ReimbursementRow[]>();
+    const totals = new Map<string, number>();
+    for (const reimbursement of reimbursements) {
+      const history = byClaim.get(reimbursement.claimId) ?? [];
+      history.push(reimbursement);
+      byClaim.set(reimbursement.claimId, history);
+      totals.set(reimbursement.claimId, (totals.get(reimbursement.claimId) ?? 0) + Number(reimbursement.amount));
+    }
+    return { reimbursementsByClaim: byClaim, reimbursedByClaim: totals };
+  }, [reimbursements]);
+
+  const handleExportClaimHistory = () => {
+    const today = todayISO();
+    const cutoff = historyExportRange === "last-week"
+      ? addDays(today, -6)
+      : historyExportRange === "last-month"
+        ? addDays(today, -29)
+        : null;
+    const exportClaims = claims.filter((claim) =>
+      cutoff === null ||
+      (claim.submittedDate !== null && claim.submittedDate >= cutoff && claim.submittedDate <= today),
+    );
+    const rows = exportClaims.flatMap((claim) => {
+      const claimDetails = [
+        claim.claimNo,
+        claim.patientName,
+        claim.insurance,
+        claim.memberId ?? "",
+        claim.submittedDate ?? "",
+        claim.amount,
+        claim.approvedAmount ?? "",
+        claim.status,
+        claim.rejectionReason ?? "",
+        claim.notes ?? "",
+      ];
+      const referenceHistory = canManageReimbursements
+        ? reimbursementsByClaim.get(claim.id) ?? []
+        : [];
+      return referenceHistory.length > 0
+        ? referenceHistory.map((item) => [...claimDetails, item.paidDate, item.amount, item.reference ?? ""])
+        : [[...claimDetails, "", "", ""]];
+    });
+
+    downloadCsv(
+      `Northline-Insurance-History-${historyExportRange}-${today}.csv`,
+      ["Claim ID", "Patient", "Insurance Provider", "Policy / Member ID", "Submitted", "Claimed (EGP)", "Approved (EGP)", "Status", "Rejection Reason", "Notes", "Received Date", "Amount Received (EGP)", "Reference"],
+      rows,
+    );
+  };
+
+  useEffect(() => {
+    const tableWrap = insuranceTableWrapRef.current;
+    if (!tableWrap) return;
+
+    const updateOverflowHint = () => {
+      setShowInsuranceOverflowHint(
+        tableWrap.scrollLeft <= 1 &&
+          tableWrap.scrollLeft + tableWrap.clientWidth < tableWrap.scrollWidth - 1,
+      );
+    };
+
+    updateOverflowHint();
+    tableWrap.addEventListener("scroll", updateOverflowHint, { passive: true });
+    const resizeObserver = new ResizeObserver(updateOverflowHint);
+    resizeObserver.observe(tableWrap);
+    if (tableWrap.firstElementChild) resizeObserver.observe(tableWrap.firstElementChild);
+
+    return () => {
+      tableWrap.removeEventListener("scroll", updateOverflowHint);
+      resizeObserver.disconnect();
+    };
+  }, [filteredClaims]);
 
   const approvedTotal = useMemo(
     () => claims.filter((c) => c.status === "approved" || c.status === "partial").reduce((s, c) => s + (parseFloat(c.approvedAmount ?? "0") || 0), 0),
@@ -77,13 +269,6 @@ export function InsuranceClient({
     () => claims.filter((c) => c.status === "rejected" || c.status === "draft").length,
     [claims]
   );
-  const reimbursedByClaim = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const reimbursement of reimbursements) {
-      totals.set(reimbursement.claimId, (totals.get(reimbursement.claimId) ?? 0) + Number(reimbursement.amount));
-    }
-    return totals;
-  }, [reimbursements]);
   const eligibleClaims = useMemo(
     () => claims.filter((claim) =>
       (claim.status === "approved" || claim.status === "partial") &&
@@ -91,6 +276,18 @@ export function InsuranceClient({
     ),
     [claims, reimbursedByClaim],
   );
+  const referenceHistory = referenceHistoryClaim
+    ? reimbursementsByClaim.get(referenceHistoryClaim.id) ?? []
+    : [];
+
+  useEffect(() => {
+    if (!referenceHistoryClaim) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setReferenceHistoryClaim(null);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [referenceHistoryClaim]);
 
   const handleCreateClaim = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -149,7 +346,7 @@ export function InsuranceClient({
       setReimbursements((current) => [
         { ...result.data, claimNo: claim?.claimNo ?? "Claim" },
         ...current,
-      ].slice(0, 100));
+      ]);
       form.reset();
       setReimbursementSuccess("Reimbursement recorded as received.");
       router.refresh();
@@ -275,31 +472,6 @@ export function InsuranceClient({
             </button>
           </form>
 
-          <div className="table-wrap">
-            <table className="data-table" aria-label="Recent insurer reimbursements">
-              <thead>
-                <tr>
-                  <th scope="col">Received date</th>
-                  <th scope="col">Claim</th>
-                  <th scope="col">Reference</th>
-                  <th scope="col" style={{ textAlign: "right" }}>Amount received</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reimbursements.length === 0 ? (
-                  <tr><td colSpan={4}>No insurer reimbursements have been recorded.</td></tr>
-                ) : reimbursements.map((item) => (
-                  <tr key={item.id}>
-                    <td>{formatDate(item.paidDate)}</td>
-                    <td>{item.claimNo}</td>
-                    <td>{item.reference || "—"}</td>
-                    <td className="numeric" style={{ textAlign: "right" }}>EGP {formatCurrency(Number(item.amount))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="page-header-sub">Showing the latest {reimbursements.length} reimbursement records.</p>
         </section>
       )}
 
@@ -326,8 +498,40 @@ export function InsuranceClient({
         </div>
       </div>
 
+      <div className="history-export-toolbar">
+        <p className="history-export-count">
+          Showing {visibleClaims.length} of {filteredClaims.length} matching claims (maximum {CLAIM_HISTORY_LIMIT}).
+        </p>
+        <div className="history-export-controls">
+          <label className="history-export-label" htmlFor="insurance-history-range">
+            Export history
+            <select
+              id="insurance-history-range"
+              className="history-export-select"
+              value={historyExportRange}
+              onChange={(event) => {
+                const range = event.target.value;
+                if (range === "last-week" || range === "last-month" || range === "all-history") {
+                  setHistoryExportRange(range);
+                }
+              }}
+            >
+              <option value="last-week">Last week (7 days)</option>
+              <option value="last-month">Last month (30 days)</option>
+              <option value="all-history">All history</option>
+            </select>
+          </label>
+          <button type="button" className="button button-secondary" onClick={handleExportClaimHistory}>
+            Download for Excel
+          </button>
+        </div>
+      </div>
+
       {/* Table */}
-      <div className="table-wrap card insurance-table-wrap">
+      <div
+        ref={insuranceTableWrapRef}
+        className={`table-wrap card insurance-table-wrap${showInsuranceOverflowHint ? " has-overflow-hint" : ""}`}
+      >
         <table className="data-table insurance-data-table">
           <thead>
             <tr>
@@ -339,11 +543,12 @@ export function InsuranceClient({
               <th>Claimed (EGP)</th>
               <th>Approved (EGP)</th>
               <th>Status</th>
+              {canManageReimbursements && <th>References</th>}
               <th>Action</th>
             </tr>
           </thead>
           <tbody>
-            {filteredClaims.map((c) => (
+            {visibleClaims.map((c) => (
               <tr key={c.id}>
                 <td data-label="Claim ID" style={{ fontWeight: 650, fontFamily: "var(--font-geist-mono)" }}>{c.claimNo}</td>
                 <td data-label="Patient" style={{ fontWeight: 600 }}>{c.patientName}</td>
@@ -359,30 +564,87 @@ export function InsuranceClient({
                 <td data-label="Status">
                   <span className={`badge badge-claim-${c.status}`}>{c.status}</span>
                 </td>
-                <td data-label="Action">
-                  <button
-                    type="button"
-                    className="button button-secondary mt-3"
-                    onClick={() => openEditClaim(c)}
-                    aria-label={`Edit claim ${c.claimNo}`}
-                  >
-                    Edit
-                  </button>
-                  {!["approved", "partial", "rejected"].includes(c.status) && (
+                {canManageReimbursements && (
+                  <td data-label="References">
                     <button
                       type="button"
-                      className="button button-primary mt-3"
-                      onClick={() => handleApproveClaim(c.id)}
+                      className="button button-secondary"
+                      onClick={() => setReferenceHistoryClaim(c)}
+                      aria-label={`View reimbursement reference history for claim ${c.claimNo}`}
                     >
-                      Approve
+                      History ({reimbursementsByClaim.get(c.id)?.length ?? 0})
                     </button>
-                  )}
+                  </td>
+                )}
+                <td data-label="Action">
+                  <InsuranceClaimActions
+                    claim={c}
+                    canApprove={!["approved", "partial", "rejected"].includes(c.status)}
+                    onEdit={() => openEditClaim(c)}
+                    onApprove={() => handleApproveClaim(c.id)}
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {referenceHistoryClaim && (
+        <div className="modal-backdrop" onClick={() => setReferenceHistoryClaim(null)}>
+          <div
+            className="modal-card modal-card-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reference-history-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header-strip">
+              <div className="modal-header-titles">
+                <span className="modal-category-badge">Claim {referenceHistoryClaim.claimNo}</span>
+                <h2 id="reference-history-title">Reimbursement reference history</h2>
+                <p>Received payments recorded for this claim.</p>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setReferenceHistoryClaim(null)}
+                aria-label="Close reference history"
+              >
+                ×
+              </button>
+            </div>
+            {referenceHistory.length === 0 ? (
+              <div className="modal-body">
+                <p>No reimbursement history has been recorded for this claim.</p>
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table" aria-label={`Reimbursement history for claim ${referenceHistoryClaim.claimNo}`}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Received date</th>
+                      <th scope="col">Reference</th>
+                      <th scope="col" style={{ textAlign: "right" }}>Amount received</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {referenceHistory.map((item) => (
+                      <tr key={item.id}>
+                        <td data-label="Received date">{formatDate(item.paidDate)}</td>
+                        <td data-label="Reference">{item.reference || "—"}</td>
+                        <td data-label="Amount received" className="numeric" style={{ textAlign: "right" }}>
+                          EGP {formatCurrency(Number(item.amount))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* New Claim Modal */}
       {isModalOpen && (

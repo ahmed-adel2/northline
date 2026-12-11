@@ -8,7 +8,6 @@ export const metadata = { title: "Expense Ledger — Northline Dental Clinic" };
 export default async function ExpensesPage() {
   await requirePerm("finance:read");
   const rows = await getDb().select().from(expenses)
-    .orderBy(desc(expenses.expenseDate), desc(expenses.createdAt))
-    .limit(200);
+    .orderBy(desc(expenses.expenseDate), desc(expenses.createdAt));
   return <ExpenseClient initialExpenses={rows} />;
 }

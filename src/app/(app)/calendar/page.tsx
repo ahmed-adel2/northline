@@ -64,12 +64,7 @@ export default async function Calendar({
   const has = new Set(weekCounts.map((w) => w.day));
   const q = (date: string, doc = sp.doc) =>
     `/calendar?d=${date}${doc ? `&doc=${doc}` : ""}`;
-  const label = new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  });
+  const label = fmtDate(d);
 
   const isToday = d === today;
 

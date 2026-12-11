@@ -1,4 +1,4 @@
-import { getSession } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { clinicSettings, getDb } from "@/db";
 import { SettingsClient } from "./settings-client";
 import { DEFAULT_OPENING_HOURS, type OpeningHour } from "@/lib/public-clinic-settings";
@@ -6,7 +6,7 @@ import { DEFAULT_OPENING_HOURS, type OpeningHour } from "@/lib/public-clinic-set
 export const metadata = { title: "Clinic Settings — Northline Dental Clinic" };
 
 export default async function SettingsPage() {
-  await getSession();
+  await requirePerm("settings:write");
   const db = getDb();
   const [row] = await db.select().from(clinicSettings).limit(1);
 

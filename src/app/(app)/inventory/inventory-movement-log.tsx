@@ -3,7 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { InventoryItem } from "@/db";
+import { addDays, downloadCsv, fmtDate, todayISO } from "@/lib/format";
+import { useScrollEdge } from "@/lib/use-scroll-edge";
 import { recordInventoryMovement } from "./actions";
+
+type HistoryExportRange = "last-week" | "last-month" | "all-history";
 
 type MovementRow = {
   id: string;
@@ -36,12 +40,50 @@ export function InventoryMovementLog({
 }) {
   const router = useRouter();
   const [movementType, setMovementType] = useState("received");
+  const [historyExportRange, setHistoryExportRange] = useState<HistoryExportRange>("all-history");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const hasItems = items.length > 0;
 
   const movementCount = movements.length;
+  const visibleMovements = movements.slice(0, 10);
+  const { wrapRef: movementTableWrapRef, scrollEdge: movementScrollEdge } = useScrollEdge(
+    movementCount,
+    "none",
+    { onlyEnd: true },
+  );
+
+  const handleExportMovementHistory = () => {
+    const today = todayISO();
+    const cutoff = historyExportRange === "last-week"
+      ? addDays(today, -6)
+      : historyExportRange === "last-month"
+        ? addDays(today, -29)
+        : null;
+    const exportMovements = movements.filter((movement) => {
+      const movementDate = movement.occurredAtIso.slice(0, 10);
+      return cutoff === null || (movementDate >= cutoff && movementDate <= today);
+    });
+    const rows = exportMovements.map((movement) => [
+      movement.occurredAtIso.slice(0, 10),
+      movement.itemName,
+      MOVEMENT_LABELS[movement.movementType] ?? movement.movementType,
+      movement.quantityDelta,
+      movement.unit,
+      movement.lotNumber ?? "",
+      movement.expiryDate ?? "",
+      movement.unitCost ?? "",
+      movement.procedure ?? "",
+      movement.notes ?? "",
+    ]);
+
+    downloadCsv(
+      `Northline-Inventory-Movements-${historyExportRange}-${today}.csv`,
+      ["Date", "Item", "Movement", "Quantity Change", "Unit", "Lot", "Expiry", "Unit Cost (EGP)", "Procedure", "Notes"],
+      rows,
+    );
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -132,8 +174,44 @@ export function InventoryMovementLog({
         {!hasItems && <p role="status">Add an inventory item before recording stock movements.</p>}
       </form>
 
-      <div className="table-wrap">
-        <table className="data-table" aria-label="Recent inventory movements">
+      <div className="history-export-toolbar">
+        <p className="history-export-count">
+          Showing {visibleMovements.length} of {movementCount} movements (maximum 10).
+        </p>
+        <div className="history-export-controls">
+          <label className="history-export-label" htmlFor="inventory-history-range">
+            Export history
+            <select
+              id="inventory-history-range"
+              className="history-export-select"
+              value={historyExportRange}
+              onChange={(event) => {
+                const range = event.target.value;
+                if (range === "last-week" || range === "last-month" || range === "all-history") {
+                  setHistoryExportRange(range);
+                }
+              }}
+            >
+              <option value="last-week">Last week (7 days)</option>
+              <option value="last-month">Last month (30 days)</option>
+              <option value="all-history">All history</option>
+            </select>
+          </label>
+          <button type="button" className="button button-secondary" onClick={handleExportMovementHistory}>
+            Download for Excel
+          </button>
+        </div>
+      </div>
+
+      <div
+        className="table-wrap inventory-movement-table-wrap"
+        data-scroll-edge={movementScrollEdge}
+        ref={movementTableWrapRef}
+        role="region"
+        aria-label="Inventory movement history. Scroll horizontally to view all columns."
+        tabIndex={0}
+      >
+        <table className="data-table inventory-movement-data-table" aria-label="Recent inventory movements">
           <thead>
             <tr>
               <th scope="col">Date</th>
@@ -149,9 +227,9 @@ export function InventoryMovementLog({
           <tbody>
             {movementCount === 0 ? (
               <tr><td colSpan={8}>No stock movements have been recorded yet.</td></tr>
-            ) : movements.map((movement) => (
+            ) : visibleMovements.map((movement) => (
               <tr key={movement.id}>
-                <td>{new Date(movement.occurredAtIso).toLocaleDateString("en-GB")}</td>
+                <td>{fmtDate(movement.occurredAtIso.slice(0, 10))}</td>
                 <td>{movement.itemName}</td>
                 <td>{MOVEMENT_LABELS[movement.movementType] ?? movement.movementType}</td>
                 <td>{movement.quantityDelta > 0 ? "+" : ""}{movement.quantityDelta} {movement.unit}</td>
@@ -164,7 +242,7 @@ export function InventoryMovementLog({
           </tbody>
         </table>
       </div>
-      <p className="page-header-sub">Showing the latest {movementCount} movements. A received inventory shipment is not automatically entered as an expense.</p>
+      <p className="page-header-sub">A received inventory shipment is not automatically entered as an expense.</p>
     </section>
   );
 }

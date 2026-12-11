@@ -3,14 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Expense } from "@/db";
-import { fmtDate, formatCurrency } from "@/lib/format";
+import { addDays, downloadCsv, fmtDate, formatCurrency, todayISO } from "@/lib/format";
 import { createExpense } from "./actions";
+
+type HistoryExportRange = "last-week" | "last-month" | "all-history";
 
 export function ExpenseClient({ initialExpenses }: { initialExpenses: Expense[] }) {
   const router = useRouter();
+  const [historyExportRange, setHistoryExportRange] = useState<HistoryExportRange>("all-history");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const visibleExpenses = initialExpenses.slice(0, 10);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -34,7 +38,35 @@ export function ExpenseClient({ initialExpenses }: { initialExpenses: Expense[] 
     }
   };
 
-  const visibleTotal = initialExpenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+  const visibleTotal = visibleExpenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+
+  const handleExportExpenseHistory = () => {
+    const today = todayISO();
+    const cutoff = historyExportRange === "last-week"
+      ? addDays(today, -6)
+      : historyExportRange === "last-month"
+        ? addDays(today, -29)
+        : null;
+    const exportExpenses = initialExpenses.filter((expense) =>
+      cutoff === null || (expense.expenseDate >= cutoff && expense.expenseDate <= today),
+    );
+    const rows = exportExpenses.map((expense) => [
+      expense.expenseDate,
+      expense.category,
+      expense.description,
+      expense.supplier ?? "",
+      expense.paymentMethod ?? "",
+      expense.reference ?? "",
+      expense.amount,
+      expense.notes ?? "",
+    ]);
+
+    downloadCsv(
+      `Northline-Expenses-${historyExportRange}-${today}.csv`,
+      ["Date", "Category", "Description", "Supplier", "Payment Method", "Reference", "Amount (EGP)", "Notes"],
+      rows,
+    );
+  };
 
   return (
     <div className="expenses-wrap">
@@ -96,7 +128,35 @@ export function ExpenseClient({ initialExpenses }: { initialExpenses: Expense[] 
         <div className="card-header">
           <div>
             <h2>Recent recorded expenses</h2>
-            <p className="page-header-sub">Latest {initialExpenses.length} entries · visible-entry total: EGP {formatCurrency(visibleTotal)}</p>
+            <p className="page-header-sub">Total for displayed entries: EGP {formatCurrency(visibleTotal)}</p>
+          </div>
+        </div>
+        <div className="history-export-toolbar">
+          <p className="history-export-count">
+            Showing {visibleExpenses.length} of {initialExpenses.length} expenses (maximum 10).
+          </p>
+          <div className="history-export-controls">
+            <label className="history-export-label" htmlFor="expense-history-range">
+              Export history
+              <select
+                id="expense-history-range"
+                className="history-export-select"
+                value={historyExportRange}
+                onChange={(event) => {
+                  const range = event.target.value;
+                  if (range === "last-week" || range === "last-month" || range === "all-history") {
+                    setHistoryExportRange(range);
+                  }
+                }}
+              >
+                <option value="last-week">Last week (7 days)</option>
+                <option value="last-month">Last month (30 days)</option>
+                <option value="all-history">All history</option>
+              </select>
+            </label>
+            <button type="button" className="button button-secondary" onClick={handleExportExpenseHistory}>
+              Download for Excel
+            </button>
           </div>
         </div>
         <div className="table-wrap">
@@ -115,7 +175,7 @@ export function ExpenseClient({ initialExpenses }: { initialExpenses: Expense[] 
             <tbody>
               {initialExpenses.length === 0 ? (
                 <tr><td colSpan={7}>No expenses have been recorded yet.</td></tr>
-              ) : initialExpenses.map((expense) => (
+              ) : visibleExpenses.map((expense) => (
                 <tr key={expense.id}>
                   <td>{fmtDate(expense.expenseDate)}</td>
                   <td>{expense.category}</td>

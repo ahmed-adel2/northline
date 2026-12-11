@@ -10,18 +10,57 @@ import {
   patients,
 } from "@/db";
 import { isNorthlineOrgMember } from "@/lib/auth";
-import { fmtDate, fmtTime } from "@/lib/format";
+import { currentClinicTime, fmtDate, fmtDateTime, fmtTime, todayISO } from "@/lib/format";
 import { MarkPatientNotificationRead, PatientNotificationPreference } from "./account-actions-client";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Patient Account — Northline Dental Clinic" };
+export const metadata = { title: "Loyalty Points — Northline Dental Clinic" };
+
+const CLINIC_TIME_ZONE = process.env.NEXT_PUBLIC_CLINIC_TZ ?? "Africa/Cairo";
+const CLINIC_WEEKDAY_FORMATTER = new Intl.DateTimeFormat("en", {
+  timeZone: CLINIC_TIME_ZONE,
+  weekday: "long",
+});
+const UTC_WEEKDAY_FORMATTER = new Intl.DateTimeFormat("en", {
+  timeZone: "UTC",
+  weekday: "long",
+});
 
 function formatNoticeDate(value: Date) {
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: process.env.NEXT_PUBLIC_CLINIC_TZ || "Africa/Cairo",
-  }).format(value);
+  return `${CLINIC_WEEKDAY_FORMATTER.format(value)}, ${fmtDateTime(value)}`;
+}
+
+function weekdayForDate(year: number, month: number, day: number) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return UTC_WEEKDAY_FORMATTER.format(date);
+}
+
+function formatAppointmentDate(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  const formattedDate = fmtDate(value);
+  if (!match) return formattedDate;
+  const weekday = weekdayForDate(Number(match[1]), Number(match[2]), Number(match[3]));
+  return weekday ? `${weekday}, ${formattedDate}` : formattedDate;
+}
+
+function formatDateMentions(message: string) {
+  return message.replace(/\b(\d{2})-(\d{2})-(\d{4})\b/g, (formatted, day, month, year) => {
+    const weekday = weekdayForDate(Number(year), Number(month), Number(day));
+    return weekday ? `${weekday}, ${formatted}` : formatted;
+  });
+}
+
+function appointmentDateHasPassed(date: string, time: string, today: string, currentTime: string) {
+  const appointmentDate = date.slice(0, 10);
+  const appointmentTime = time.slice(0, 5);
+  return appointmentDate < today || (appointmentDate === today && appointmentTime <= currentTime);
 }
 
 function appointmentStatus(status: string, cancellationRequestedAt: Date | null) {
@@ -118,6 +157,8 @@ export default async function LoyaltyPointsPage() {
     : [[], [], []];
 
   const now = new Date();
+  const today = todayISO();
+  const clinicTime = currentClinicTime();
 
   return (
     <>
@@ -126,7 +167,7 @@ export default async function LoyaltyPointsPage() {
         aria-labelledby="loyalty-title"
       >
         <div className="page-hero-copy">
-          <h1 id="loyalty-title">Patient account</h1>
+          <h1 id="loyalty-title">Loyalty Points</h1>
           <p className="hero-description">
             {patient ? `Welcome, ${patient.fullName}. Review appointment times, request updates and your clinic messages.` : "Sign in with the contact details linked to your patient record to view your account."}
           </p>
@@ -156,12 +197,20 @@ export default async function LoyaltyPointsPage() {
             </div>
 
             <section className="patient-account-section" aria-labelledby="patient-requests-title">
-              <h3 id="patient-requests-title">Appointment requests</h3>
+              <div className="patient-account-section-heading">
+                <h3 id="patient-requests-title">Appointment requests</h3>
+                <span>{reservationRows.length} {reservationRows.length === 1 ? "request" : "requests"}</span>
+              </div>
               {reservationRows.length ? (
                 <ul className="patient-account-list">
                   {reservationRows.map((request) => (
-                    <li key={request.id}>
-                      <span>{fmtDate(request.date)} · {fmtTime(request.time)}</span>
+                    <li
+                      key={request.id}
+                      data-date-state={appointmentDateHasPassed(request.date, request.time, today, clinicTime) ? "past" : "upcoming"}
+                    >
+                      <time dateTime={`${request.date}T${request.time}`}>
+                        {formatAppointmentDate(request.date)} · {fmtTime(request.time)}
+                      </time>
                       <strong data-status={request.status === "pending" ? "pending" : request.status === "confirmed" ? "confirmed" : "neutral"}>
                         {request.status === "pending" ? "Waiting for clinic confirmation" : request.status === "confirmed" ? "Confirmed" : "Not confirmed"}
                       </strong>
@@ -172,12 +221,20 @@ export default async function LoyaltyPointsPage() {
             </section>
 
             <section className="patient-account-section" aria-labelledby="patient-visits-title">
-              <h3 id="patient-visits-title">Visits</h3>
+              <div className="patient-account-section-heading">
+                <h3 id="patient-visits-title"> Approved Next Visits</h3>
+                <span>{visitRows.length} {visitRows.length === 1 ? "visit" : "visits"}</span>
+              </div>
               {visitRows.length ? (
                 <ul className="patient-account-list">
                   {visitRows.map((visit) => (
-                    <li key={visit.id}>
-                      <span>{fmtDate(visit.date)} · {fmtTime(visit.time)}</span>
+                    <li
+                      key={visit.id}
+                      data-date-state={appointmentDateHasPassed(visit.date, visit.time, today, clinicTime) ? "past" : "upcoming"}
+                    >
+                      <time dateTime={`${visit.date}T${visit.time}`}>
+                        {formatAppointmentDate(visit.date)} · {fmtTime(visit.time)}
+                      </time>
                       <strong data-status={visit.cancellationRequestedAt ? "pending" : visit.status}>
                         {appointmentStatus(visit.status, visit.cancellationRequestedAt)}
                       </strong>
@@ -188,7 +245,10 @@ export default async function LoyaltyPointsPage() {
             </section>
 
             <section className="patient-account-section" aria-labelledby="patient-notifications-title">
-              <h3 id="patient-notifications-title">In-app updates</h3>
+              <div className="patient-account-section-heading">
+                <h3 id="patient-notifications-title">In-app updates</h3>
+                <span>{notificationRows.length} {notificationRows.length === 1 ? "update" : "updates"}</span>
+              </div>
               {notificationRows.length ? (
                 <ul className="patient-account-list patient-notification-list">
                   {notificationRows.map((notice) => {
@@ -197,7 +257,7 @@ export default async function LoyaltyPointsPage() {
                       <li key={notice.id}>
                         <div className="patient-notification-copy">
                           <strong>{notice.title}</strong>
-                          <p>{notice.message}</p>
+                          <p>{formatDateMentions(notice.message)}</p>
                           <span>{scheduled ? `Scheduled for ${formatNoticeDate(notice.scheduledAt!)}` : notice.readAt ? "Viewed" : "Received"}</span>
                         </div>
                         <div className="patient-notification-meta">

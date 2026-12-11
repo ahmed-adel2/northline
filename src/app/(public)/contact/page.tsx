@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, gte, lte, notInArray, or } from "drizzle-orm";
-import { appointmentReservations, appointments, getDb } from "@/db";
+import { appointmentReservations, appointments, getDb, staffMembers } from "@/db";
 import { addDays } from "@/lib/format";
 import { getPublicClinicSettings, type OpeningHour } from "@/lib/public-clinic-settings";
 import { getCurrentPatientAccount } from "@/lib/patient-account";
@@ -107,8 +107,10 @@ export default async function ContactPage() {
             date: appointments.apptDate,
             time: appointments.startTime,
             cancellationRequestedAt: appointments.cancellationRequestedAt,
+            doctorName: staffMembers.fullName,
           })
           .from(appointments)
+          .leftJoin(staffMembers, eq(appointments.doctorId, staffMembers.id))
           .where(and(
             eq(appointments.patientId, account.patient.id),
             eq(appointments.status, "confirmed"),
@@ -155,6 +157,7 @@ export default async function ContactPage() {
         id: nextVisitRows[0].id,
         date: nextVisitRows[0].date,
         time: nextVisitRows[0].time.slice(0, 5),
+        doctorName: nextVisitRows[0].doctorName,
         cancellationPending: Boolean(nextVisitRows[0].cancellationRequestedAt),
       } : null}
     />

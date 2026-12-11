@@ -1,13 +1,125 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { downloadCsv, formatCurrency, fmtDate as formatDate } from "@/lib/format";
+import { downloadCsv, formatCurrency, fmtDate as formatDate, fmtDateTime } from "@/lib/format";
 import { ArrowUpRight } from "@/components/icons";
 import { createInvoice, recordInvoicePayment, logReportExport, updateInvoice } from "./actions";
 import { Invoice } from "@/db";
 
 const STATUS_FILTERS = ["All", "issued", "paid", "partial", "overdue", "draft"];
+
+function InvoiceRowActions({
+  invoice,
+  onEdit,
+  onPrint,
+  onRecordPayment,
+}: {
+  invoice: Invoice;
+  onEdit: () => void;
+  onPrint: () => void;
+  onRecordPayment: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuId = `invoice-actions-${invoice.id}`;
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !containerRef.current?.contains(event.target) &&
+        !menuRef.current?.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    const closeOnViewportChange = () => setOpen(false);
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("scroll", closeOnViewportChange, true);
+    window.addEventListener("resize", closeOnViewportChange);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("scroll", closeOnViewportChange, true);
+      window.removeEventListener("resize", closeOnViewportChange);
+    };
+  }, [open]);
+
+  const toggleMenu = () => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+
+    const bounds = triggerRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    const menuWidth = 144;
+    const menuHeight = parseFloat(invoice.balance) > 0 ? 124 : 84;
+    const left = Math.max(8, Math.min(bounds.right - menuWidth, window.innerWidth - menuWidth - 8));
+    const top = bounds.bottom + menuHeight + 8 <= window.innerHeight
+      ? bounds.bottom + 6
+      : Math.max(8, bounds.top - menuHeight - 6);
+    setMenuPosition({ top, left });
+    setOpen(true);
+  };
+
+  return (
+    <div className="invoice-actions-menu" ref={containerRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="invoice-actions-trigger"
+        aria-label={`More actions for invoice ${invoice.invoiceNo}`}
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={toggleMenu}
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="19" cy="12" r="1.8" />
+        </svg>
+      </button>
+      {open && menuPosition && typeof document !== "undefined" && createPortal(
+        <div
+          ref={menuRef}
+          id={menuId}
+          className="invoice-actions-popover"
+          role="group"
+          aria-label={`Actions for invoice ${invoice.invoiceNo}`}
+          style={{ position: "fixed", top: menuPosition.top, left: menuPosition.left, right: "auto", bottom: "auto" }}
+        >
+          <button type="button" className="button button-secondary" onClick={() => { setOpen(false); onEdit(); }}>
+            Edit
+          </button>
+          <button type="button" className="button button-secondary" onClick={() => { setOpen(false); onPrint(); }}>
+            Print
+          </button>
+          {parseFloat(invoice.balance) > 0 && (
+            <button type="button" className="button button-primary" onClick={() => { setOpen(false); onRecordPayment(); }}>
+              Confirm payment
+            </button>
+          )}
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
 
 export function InvoicesClient({
   initialInvoices,
@@ -23,6 +135,8 @@ export function InvoicesClient({
   const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [showInvoiceOverflowHint, setShowInvoiceOverflowHint] = useState(false);
+  const invoiceTableWrapRef = useRef<HTMLDivElement>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [paymentModalInvoice, setPaymentModalInvoice] = useState<Invoice | null>(null);
   const [printingInvoice, setPrintingInvoice] = useState<Invoice | null>(null);
@@ -59,6 +173,29 @@ export function InvoicesClient({
       return matchSearch && matchStatus;
     });
   }, [invoices, search, statusFilter]);
+
+  useEffect(() => {
+    const tableWrap = invoiceTableWrapRef.current;
+    if (!tableWrap) return;
+
+    const updateOverflowHint = () => {
+      setShowInvoiceOverflowHint(
+        tableWrap.scrollLeft <= 1 &&
+          tableWrap.scrollLeft + tableWrap.clientWidth < tableWrap.scrollWidth - 1,
+      );
+    };
+
+    updateOverflowHint();
+    tableWrap.addEventListener("scroll", updateOverflowHint, { passive: true });
+    const resizeObserver = new ResizeObserver(updateOverflowHint);
+    resizeObserver.observe(tableWrap);
+    if (tableWrap.firstElementChild) resizeObserver.observe(tableWrap.firstElementChild);
+
+    return () => {
+      tableWrap.removeEventListener("scroll", updateOverflowHint);
+      resizeObserver.disconnect();
+    };
+  }, [filteredInvoices]);
 
   const totalRevenue = useMemo(
     () => invoices.reduce((s, i) => s + (parseFloat(i.total) || 0), 0),
@@ -229,7 +366,7 @@ export function InvoicesClient({
         </div>
         <div className="header-actions">
           <button type="button" className="button button-secondary" onClick={handleExportCSV}>
-            <span>Export report to Excel / CSV</span>
+            <span>Export to Excel</span>
           </button>
           <button type="button" className="button button-primary" onClick={() => { setCreateError(""); setIsModalOpen(true); }}>
             <span>New invoice</span> <ArrowUpRight />
@@ -279,7 +416,10 @@ export function InvoicesClient({
       </div>
 
       {/* Invoices Table */}
-      <div className="table-wrap card invoice-table-wrap">
+      <div
+        ref={invoiceTableWrapRef}
+        className={`table-wrap card invoice-table-wrap${showInvoiceOverflowHint ? " has-overflow-hint" : ""}`}
+      >
         <table className="data-table invoice-data-table">
           <thead>
             <tr>
@@ -321,28 +461,16 @@ export function InvoicesClient({
                 <td data-label="Status">
                   <span className={`badge badge-inv-${inv.status}`}>{inv.status}</span>
                 </td>
-                <td data-label="Actions" >
-                  <div className="flex items-start gap-1">
-                    <button type="button" className="button button-secondary" style={{ fontSize: "0.75rem", padding: "0.25rem 0.65rem", minHeight: "28px", marginRight: "0.4rem" }} onClick={() => openEditInvoice(inv)} aria-label={`Edit invoice ${inv.invoiceNo}`}>
-                      Edit
-                    </button>
-                    <button type="button" className="button button-secondary" style={{ fontSize: "0.75rem", padding: "0.25rem 0.65rem", minHeight: "28px", marginRight: "0.4rem" }} onClick={() => handlePrintInvoice(inv)} aria-label={`Print invoice ${inv.invoiceNo}`}>
-                      Print
-                    </button>
-                    {parseFloat(inv.balance) > 0 && (
-                      <button
-                        type="button"
-                        className="button button-primary"
-                        style={{ fontSize: "0.75rem", padding: "0.25rem 0.65rem", minHeight: "28px" }}
-                        onClick={() => {
-                          setPaymentModalInvoice(inv);
-                          setPaymentAmount(inv.balance);
-                        }}
-                      >
-                        Confirm payment
-                      </button>
-                    )}
-                  </div>
+                <td data-label="Actions">
+                  <InvoiceRowActions
+                    invoice={inv}
+                    onEdit={() => openEditInvoice(inv)}
+                    onPrint={() => handlePrintInvoice(inv)}
+                    onRecordPayment={() => {
+                      setPaymentModalInvoice(inv);
+                      setPaymentAmount(inv.balance);
+                    }}
+                  />
                 </td>
               </tr>
             ))}
@@ -642,7 +770,7 @@ export function InvoicesClient({
             <tr><th>Balance due</th><td>EGP {formatCurrency(Number(printingInvoice.balance) || 0)}</td></tr>
           </tbody></table>
           {printingInvoice.notes && <section className="invoice-print-notes"><h2>Notes and payment terms</h2><p>{printingInvoice.notes}</p></section>}
-          <footer>Printed {new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date())}</footer>
+          <footer>Printed {fmtDateTime(new Date())}</footer>
         </article>
           </div>
         </div>,

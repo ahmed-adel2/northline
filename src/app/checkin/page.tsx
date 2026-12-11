@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { and, desc, eq, gte, ilike, isNull, or, sql } from "drizzle-orm";
-import { getDb, patientArrivals, patients } from "@/db";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { appointments, getDb, patientArrivals } from "@/db";
+import { logAudit } from "@/lib/audit";
+import { currentClinicTime, fmtDateTime, todayISO } from "@/lib/format";
+import { getCurrentPatientAccount } from "@/lib/patient-account";
 import "@/app/home.css";
 
 export const dynamic = "force-dynamic";
@@ -99,24 +102,10 @@ export default async function CheckinPage({
 
   const db = getDb();
 
-  // Match against existing patients in Supabase by email or phone/username
-  const matchConditions = [
-    email ? ilike(patients.email, email) : undefined,
-    phone ? eq(patients.phone, phone) : undefined,
-    username ? eq(patients.phone, username) : undefined,
-    username ? ilike(patients.email, username) : undefined,
-  ].filter(Boolean);
-
-  const matchedPatient =
-    matchConditions.length > 0
-      ? (
-        await db
-          .select({ id: patients.id })
-          .from(patients)
-          .where(and(isNull(patients.archivedAt), or(...matchConditions)))
-          .limit(1)
-      )[0]
-      : undefined;
+  const patientAccount = await getCurrentPatientAccount();
+  const matchedPatient = patientAccount.patient
+    ? { id: patientAccount.patient.id }
+    : undefined;
 
   // Avoid duplicate check-in rows if the patient refreshes within 10 minutes
   const [recentArrival] = await db
@@ -147,16 +136,53 @@ export default async function CheckinPage({
         .returning()
     )[0];
 
-  const arrivedDate = arrival.arrivedAt.toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-  const arrivedTime = arrival.arrivedAt.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  // Check in only the visit closest to now; later visits should remain scheduled.
+  if (!recentArrival && matchedPatient) {
+    const today = todayISO();
+    const currentTime = currentClinicTime();
+    const [appointment] = await db
+      .select({
+        id: appointments.id,
+        status: appointments.status,
+      })
+      .from(appointments)
+      .where(and(
+        eq(appointments.patientId, matchedPatient.id),
+        eq(appointments.apptDate, today),
+        inArray(appointments.status, ["scheduled", "confirmed"]),
+      ))
+      .orderBy(
+        sql`ABS(EXTRACT(EPOCH FROM (${appointments.startTime} - ${currentTime}::time)))`,
+        asc(appointments.startTime),
+      )
+      .limit(1);
+
+    if (appointment) {
+      const [checkedIn] = await db
+        .update(appointments)
+        .set({ status: "checked-in", updatedAt: new Date() })
+        .where(and(
+          eq(appointments.id, appointment.id),
+          inArray(appointments.status, ["scheduled", "confirmed"]),
+        ))
+        .returning({ id: appointments.id });
+
+      if (checkedIn) {
+        await logAudit(
+          { userId, name: memberName, role: "patient" },
+          {
+            action: "self_check_in",
+            entity: "appointment",
+            entityId: appointment.id,
+            before: { status: appointment.status },
+            after: { status: "checked-in" },
+          },
+        );
+      }
+    }
+  }
+
+  const arrivedDateTime = fmtDateTime(arrival.arrivedAt);
 
   return (
     <main
@@ -219,7 +245,7 @@ export default async function CheckinPage({
           <div>
             <span style={{ color: "var(--clinic-muted)" }}>Date &amp; Time: </span>
             <strong style={{ color: "var(--clinic-ink)" }}>
-              {arrivedDate} · {arrivedTime}
+              {arrivedDateTime}
             </strong>
           </div>
           {arrival.email && (

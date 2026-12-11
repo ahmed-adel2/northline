@@ -180,7 +180,7 @@ export function StaffClient({
             <span>Practice Practitioners</span>
           </div>
           <h1>Clinical &amp; Administrative Team</h1>
-          <p className="page-header-sub">{doctors.length} doctors · {supportPersonnel.length} support personnel · Synced to Supabase database</p>
+          <p className="page-header-sub">{doctors.length} doctors · {supportPersonnel.length} support personnel · Synced to database</p>
         </div>
         <div className="header-actions">
           <button type="button" className="button button-primary" onClick={openAddModal}>

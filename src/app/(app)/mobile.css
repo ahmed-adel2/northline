@@ -535,6 +535,37 @@ a.m-row:active {
    §6  MOBILE BREAKPOINT  (≤767px)
    ================================================================ */
 @media (max-width: 767px) {
+  .history-export-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .history-export-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .history-export-label,
+  .history-export-select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .history-export-controls .button {
+    min-height: 44px;
+    padding-inline: 0.75rem;
+  }
+
+  .insurance-actions-trigger {
+    width: 44px;
+    height: 44px;
+  }
+
+  .insurance-actions-popover .button {
+    min-height: 44px;
+  }
 
   /* Prevent horizontal scroll */
   html,
@@ -1328,79 +1359,77 @@ a.m-row:active {
 
 @media (max-width: 1440px) {
   .invoice-table-wrap {
-    overflow: visible;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
+    position: relative;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid var(--clinic-hairline);
+    background: var(--clinic-surface);
+    box-shadow: var(--shadow-xs);
+    scrollbar-width: thin;
+    scrollbar-color: var(--clinic-muted) var(--clinic-hairline-soft);
   }
 
-  .invoice-data-table,
-  .invoice-data-table thead,
-  .invoice-data-table tbody {
-    display: block;
-    width: 100%;
+  .invoice-table-wrap::after {
+    position: absolute;
+    z-index: 1;
+    inset-block: 1px;
+    inset-inline-end: 1px;
+    width: 2rem;
+    background: linear-gradient(90deg, transparent, rgba(19, 42, 44, 0.22));
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 140ms ease;
+  }
+
+  .invoice-table-wrap.has-overflow-hint::after {
+    opacity: 1;
+  }
+
+  .invoice-data-table {
+    display: table !important;
+    width: max-content;
+    min-width: 80rem;
+    table-layout: auto;
+  }
+
+  .invoice-data-table thead {
+    display: table-header-group !important;
   }
 
   .invoice-data-table thead tr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
+    position: static !important;
+    inset: auto !important;
+    width: auto;
+    height: auto;
+  }
+
+  .invoice-data-table tbody {
+    display: table-row-group !important;
+  }
+
+  .invoice-data-table tr {
+    display: table-row !important;
+  }
+
+  .invoice-data-table th,
+  .invoice-data-table td {
+    display: table-cell !important;
     white-space: nowrap;
-    clip-path: inset(50%);
-  }
-
-  .invoice-data-table tbody tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin: 0 0 0.85rem;
-    padding: 0.45rem 0.8rem;
-    border: 1px solid var(--clinic-hairline);
-    border-radius: var(--clinic-radius-md, 0.75rem);
-    background: var(--clinic-surface);
-    box-shadow: var(--shadow-xs);
-  }
-
-  .invoice-data-table tbody td {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
-    padding: 0.7rem 0.55rem;
-    border: 0;
-    border-bottom: 1px solid var(--clinic-hairline-soft);
-    position: static;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.4;
-    font-size: 0.875rem;
   }
 
   .invoice-data-table tbody td::before {
-    position: static;
+    display: none !important;
+    content: none;
+  }
+
+  .invoice-data-table tbody td[data-label="Actions"] {
+    overflow: visible;
+  }
+
+  .invoice-actions-menu {
+    display: inline-flex;
     width: auto;
-    padding: 0;
-    transform: none;
-    color: var(--clinic-muted);
-    content: attr(data-label);
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.045em;
-    line-height: 1.25;
-    text-transform: uppercase;
-    white-space: normal;
-  }
-
-  .invoice-data-table tbody td:nth-child(9),
-  .invoice-data-table tbody td:nth-child(10) {
-    border-bottom: 0;
-  }
-
-  .invoice-data-table tbody td:nth-child(10) {
-    grid-column: 1 / -1;
-    align-items: flex-start;
   }
 
   .invoice-data-table tbody td:nth-child(10) .button {
@@ -1413,6 +1442,163 @@ a.m-row:active {
     white-space: normal;
     overflow-wrap: anywhere;
   }
+
+  .insurance-table-wrap {
+    position: relative;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid var(--clinic-hairline);
+    background: var(--clinic-surface);
+    box-shadow: var(--shadow-xs);
+    scrollbar-width: thin;
+    scrollbar-color: var(--clinic-muted) var(--clinic-hairline-soft);
+  }
+
+  .insurance-table-wrap::after {
+    position: absolute;
+    z-index: 1;
+    inset-block: 1px;
+    inset-inline-end: 1px;
+    width: 2rem;
+    background: linear-gradient(90deg, transparent, rgba(19, 42, 44, 0.22));
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 140ms ease;
+  }
+
+  .insurance-table-wrap.has-overflow-hint::after {
+    opacity: 1;
+  }
+
+  .insurance-data-table {
+    display: table !important;
+    width: max-content;
+    min-width: 72rem;
+    table-layout: auto;
+  }
+
+  .insurance-data-table thead {
+    display: table-header-group !important;
+  }
+
+  .insurance-data-table thead tr {
+    position: static !important;
+    inset: auto !important;
+    width: auto;
+    height: auto;
+  }
+
+  .insurance-data-table tbody {
+    display: table-row-group !important;
+  }
+
+  .insurance-data-table tr {
+    display: table-row !important;
+  }
+
+  .insurance-data-table th,
+  .insurance-data-table td {
+    display: table-cell !important;
+    white-space: nowrap;
+  }
+
+  .insurance-data-table tbody td::before {
+    display: none !important;
+    content: none;
+  }
+
+  .insurance-data-table tbody td[data-label="Action"] {
+    overflow: visible;
+  }
+
+  .insurance-data-table tbody td[data-label="References"] .button,
+  .insurance-data-table tbody td[data-label="Action"] .button {
+    min-height: 44px !important;
+  }
+
+  .insurance-data-table .insurance-pill,
+  .insurance-data-table .badge {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .inventory-movement-table-wrap {
+    position: relative;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid var(--clinic-hairline);
+    background: var(--clinic-surface);
+    box-shadow: var(--shadow-xs);
+    scrollbar-width: thin;
+    scrollbar-color: var(--clinic-muted) var(--clinic-hairline-soft);
+  }
+
+  .inventory-movement-table-wrap::after {
+    position: absolute;
+    z-index: 1;
+    inset-block: 1px;
+    inset-inline-end: 1px;
+    width: 2rem;
+    background: linear-gradient(90deg, transparent, rgba(19, 42, 44, 0.22));
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 140ms ease;
+  }
+
+  .inventory-movement-table-wrap[data-scroll-edge="end"]::after {
+    opacity: 1;
+  }
+
+  .inventory-movement-data-table {
+    display: table !important;
+    width: max-content;
+    min-width: 72rem;
+    table-layout: auto;
+  }
+
+  .inventory-movement-data-table thead {
+    display: table-header-group !important;
+  }
+
+  .inventory-movement-data-table thead tr {
+    position: static !important;
+    inset: auto !important;
+    width: auto;
+    height: auto;
+  }
+
+  .inventory-movement-data-table tbody {
+    display: table-row-group !important;
+  }
+
+  .inventory-movement-data-table tr {
+    display: table-row !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .inventory-movement-data-table th,
+  .inventory-movement-data-table td {
+    display: table-cell !important;
+    position: static;
+    white-space: nowrap;
+  }
+
+  .inventory-movement-data-table th:last-child,
+  .inventory-movement-data-table td:last-child {
+    width: 20rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .inventory-movement-data-table tbody td::before {
+    display: none !important;
+    content: none;
+  }
 }
 
 @media (max-width: 767px) {
@@ -1431,116 +1617,6 @@ a.m-row:active {
   }
 
   .invoice-data-table tbody td:nth-child(10) .button {
-    width: 100%;
-    justify-content: center;
-  }
-}
-
-@media (max-width: 1440px) {
-  .insurance-table-wrap {
-    overflow: visible;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .insurance-data-table,
-  .insurance-data-table thead,
-  .insurance-data-table tbody {
-    display: block;
-    width: 100%;
-  }
-
-  .insurance-data-table thead tr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    clip-path: inset(50%);
-  }
-
-  .insurance-data-table tbody tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin: 0 0 0.85rem;
-    padding: 0.45rem 0.8rem;
-    border: 1px solid var(--clinic-hairline);
-    border-radius: var(--clinic-radius-md, 0.75rem);
-    background: var(--clinic-surface);
-    box-shadow: var(--shadow-xs);
-  }
-
-  .insurance-data-table tbody td {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
-    padding: 0.7rem 0.55rem;
-    border: 0;
-    border-bottom: 1px solid var(--clinic-hairline-soft);
-    position: static;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.4;
-    font-size: 0.875rem;
-  }
-
-  .insurance-data-table tbody td::before {
-    position: static;
-    width: auto;
-    padding: 0;
-    transform: none;
-    color: var(--clinic-muted);
-    content: attr(data-label);
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.045em;
-    line-height: 1.25;
-    text-transform: uppercase;
-    white-space: normal;
-  }
-
-  .insurance-data-table tbody td:nth-child(8),
-  .insurance-data-table tbody td:nth-child(9) {
-    border-bottom: 0;
-  }
-
-  .insurance-data-table tbody td:nth-child(9) {
-    grid-column: 1 / -1;
-    align-items: flex-start;
-  }
-
-  .insurance-data-table tbody td:nth-child(9) .button {
-    min-height: 44px !important;
-  }
-
-  .insurance-data-table .insurance-pill,
-  .insurance-data-table .badge {
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
-@media (max-width: 767px) {
-  .insurance-data-table tbody tr {
-    margin-bottom: 0.75rem;
-    padding: 0.35rem 0.55rem;
-  }
-
-  .insurance-data-table tbody td {
-    padding: 0.65rem 0.4rem;
-    font-size: 0.875rem;
-  }
-
-  .insurance-data-table tbody td:nth-child(9) {
-    grid-column: 1 / -1;
-  }
-
-  .insurance-data-table tbody td:nth-child(9) .button {
     width: 100%;
     justify-content: center;
   }

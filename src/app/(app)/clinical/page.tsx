@@ -1,12 +1,12 @@
 import { isNull } from "drizzle-orm";
-import { getSession } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { getDb, patients, toothFindings } from "@/db";
 import { ClinicalClient } from "./clinical-client";
 
 export const metadata = { title: "Odontogram & Tooth Chart — Northline Dental Clinic" };
 
 export default async function ClinicalPage() {
-  await getSession();
+  await requirePerm("clinical:write");
   const db = getDb();
 
   const [patientsRows, findingsRows] = await Promise.all([
