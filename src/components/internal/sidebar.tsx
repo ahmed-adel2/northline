@@ -47,7 +47,7 @@ export const navSections: { label: string; items: NavItem[] }[] = [
       {
         href: "/reservations",
         label: "Requests",
-        roles: ["owner", "receptionist"],
+        roles: ["owner", "dentist", "receptionist"],
         icon: (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z" />
@@ -81,6 +81,7 @@ export const navSections: { label: string; items: NavItem[] }[] = [
       {
         href: "/clinical",
         label: "Tooth Chart",
+        roles: ["owner", "dentist"],
         icon: (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 2C8 2 5 5 5 9c0 2.5 1 4.5 2.5 6L9 21h6l1.5-6C18 13.5 19 11.5 19 9c0-4-3-7-7-7z" />
@@ -90,6 +91,7 @@ export const navSections: { label: string; items: NavItem[] }[] = [
       {
         href: "/treatment-plans",
         label: "Treatment Plans",
+        roles: ["owner", "dentist"],
         icon: (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><line x1="10" y1="9" x2="8" y2="9" />
@@ -113,6 +115,7 @@ export const navSections: { label: string; items: NavItem[] }[] = [
       {
         href: "/invoices",
         label: "Invoices",
+        roles: ["owner", "receptionist"],
         icon: (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="2" y="4" width="20" height="16" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /><line x1="6" y1="15" x2="10" y2="15" />
@@ -122,6 +125,7 @@ export const navSections: { label: string; items: NavItem[] }[] = [
       {
         href: "/insurance",
         label: "Insurance",
+        roles: ["owner", "receptionist"],
         icon: (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -176,6 +180,7 @@ export const navSections: { label: string; items: NavItem[] }[] = [
       {
         href: "/settings",
         label: "Settings",
+        roles: ["owner"],
         icon: (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -235,8 +240,7 @@ export function Sidebar({
 
       <nav className="sidebar-nav" aria-label="Main navigation">
         {navSections.map((section) => {
-          const visibleItems = section.items.filter((item) => !item.roles || item.roles.includes(role));
-          if (!visibleItems.length) return null;
+          const visibleItems = section.items;
           return (
           <div key={section.label} className="nav-section">
             {!collapsed && (
@@ -244,7 +248,8 @@ export function Sidebar({
             )}
             <ul className="module-list">
               {visibleItems.map((item) => {
-                const active = isActive(item.href);
+                const allowed = role === "owner" || !item.roles || item.roles.includes(role);
+                const active = allowed && isActive(item.href);
                 const hasTaskCount = item.href === "/tasks" && taskDueCount !== undefined;
                 const hasRequestCount = item.href === "/reservations" && reservationRequestCount !== undefined;
                 const count = hasTaskCount
@@ -265,20 +270,35 @@ export function Sidebar({
                     : undefined;
                 return (
                   <li key={item.label}>
-                    <Link
-                      href={item.href}
-                      className={`module-link${active ? " active" : ""}`}
-                      aria-current={active ? "page" : undefined}
-                      aria-label={collapsedLabel}
-                      title={collapsed ? item.label : undefined}
-                    >
+                    {allowed ? (
+                      <Link
+                        href={item.href}
+                        className={`module-link${active ? " active" : ""}`}
+                        aria-current={active ? "page" : undefined}
+                        aria-label={collapsedLabel}
+                        title={collapsed ? item.label : undefined}
+                      >
+                        <span className="module-icon">{item.icon}</span>
+                        {!collapsed && <span className="module-label">{item.label}</span>}
+                        {!collapsed && showBadge ? (
+                          <span className="nav-badge">{count === null ? "!" : badge}</span>
+                        ) : null}
+                        {active && <span className="module-indicator" aria-hidden="true" />}
+                      </Link>
+                    ) : (
+                      <span
+                        className="module-link disabled"
+                        aria-disabled="true"
+                        aria-label={`${item.label}, unavailable for your role`}
+                        title={`${item.label} — unavailable for your role`}
+                      >
                       <span className="module-icon">{item.icon}</span>
                       {!collapsed && <span className="module-label">{item.label}</span>}
                       {!collapsed && showBadge ? (
                         <span className="nav-badge">{count === null ? "!" : badge}</span>
                       ) : null}
-                      {active && <span className="module-indicator" aria-hidden="true" />}
-                    </Link>
+                      </span>
+                    )}
                   </li>
                 );
               })}

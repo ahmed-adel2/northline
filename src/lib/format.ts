@@ -8,11 +8,37 @@ export const parsePatientCode = (c: string) => {
 
 export function fmtDate(iso?: string | null) {
   if (!iso) return "—";
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "2-digit", month: "short", year: "numeric", timeZone: "UTC",
-  });
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!match) return "—";
+  return `${match[3]}-${match[2]}-${match[1]}`;
 }
-export const fmtTime = (t: string) => t.slice(0, 5);
+export function fmtTime(t: string) {
+  const match = /^(\d{2}):(\d{2})/.exec(t);
+  if (!match) return t;
+  const hour = Number(match[1]);
+  const minute = match[2];
+  if (hour > 23) return t.slice(0, 5);
+  return `${hour % 12 || 12}:${minute} ${hour >= 12 ? "PM" : "AM"}`;
+}
+export function fmtDateTime(value: Date) {
+  const tz = process.env.NEXT_PUBLIC_CLINIC_TZ ?? "Africa/Cairo";
+  const dateParts = new Intl.DateTimeFormat("en", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(value);
+  const part = (type: string) => dateParts.find((item) => item.type === type)?.value ?? "";
+  const day = part("day");
+  const month = part("month");
+  const year = part("year");
+  const time = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(value);
+  return `${day}-${month}-${year} ${time}`;
+}
 export const fmtMoney = (n: number | string) =>
   `${CURRENCY} ${new Intl.NumberFormat("en-EG", { maximumFractionDigits: 0 }).format(Number(n))}`;
 

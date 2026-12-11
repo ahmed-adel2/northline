@@ -1,18 +1,8 @@
-import { currentUser } from "@clerk/nextjs/server";
 import { UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 
-export async function TopBar({ role, dueCount: due }: { role?: string; dueCount: number | null }) {
-  let user = null;
-  try {
-    user = await currentUser();
-  } catch {
-    // build time or unauthenticated
-  }
-
-  const displayName = user?.firstName
-    ? `${user.firstName}${user.lastName ? ` ${user.lastName}` : ""}`
-    : user?.emailAddresses?.[0]?.emailAddress ?? "Admin";
+export function TopBar({ role, dueCount: due, userName }: { role?: string; dueCount: number | null; userName?: string }) {
+  const displayName = userName || "Admin";
 
   return (
     <header className="topbar">

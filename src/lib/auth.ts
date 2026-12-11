@@ -1,5 +1,6 @@
 import { auth, clerkClient, currentUser } from "@clerk/nextjs/server";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { unstable_cache } from "next/cache";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb, staffMembers } from "@/db";
@@ -22,7 +23,7 @@ const PERMS: Record<string, Role[]> = {
   "staff:read": ["owner"],
   "finance:read": ["owner"],
   "expenses:write": ["owner"],
-  "reservations:manage": ["owner", "receptionist"],
+  "reservations:manage": ["owner", "dentist", "receptionist"],
   "reports:export": ["owner", "receptionist"],
 };
 
@@ -32,33 +33,37 @@ export function can(role: Role, perm: keyof typeof PERMS | string) {
   return (PERMS[perm] ?? ["owner"]).includes(role);
 }
 
-export async function isNorthlineOrgMember(
+const checkClerkOrgMembership = unstable_cache(
+  async (userId: string): Promise<boolean> => {
+    const configuredOrgId = process.env.CLERK_NORTHLINE_ORG_ID || process.env.CLERK_ORG_ID;
+    const client = await clerkClient();
+    const memberships = await client.users.getOrganizationMembershipList({ userId });
+    return memberships.data.some((membership) => {
+      if (configuredOrgId) return membership.organization.id === configuredOrgId;
+      return Boolean(
+        membership.organization.slug?.toLowerCase().includes("northline") ||
+        membership.organization.name?.toLowerCase().includes("northline"),
+      );
+    });
+  },
+  ["clerk-northline-org-member"],
+  { revalidate: 30 },
+);
+
+export const isNorthlineOrgMember = cache(async (
   userId: string,
   orgId?: string | null,
   orgSlug?: string | null,
-): Promise<boolean> {
+): Promise<boolean> => {
   const configuredOrgId = process.env.CLERK_NORTHLINE_ORG_ID || process.env.CLERK_ORG_ID;
-  const isNorthlineOrg = (id?: string | null, slug?: string | null, name?: string | null) => {
-    if (configuredOrgId) return id === configuredOrgId;
-    return Boolean(
-      slug?.toLowerCase().includes("northline") || name?.toLowerCase().includes("northline")
-    );
-  };
-
-  if (orgId && isNorthlineOrg(orgId, orgSlug, null)) {
-    return true;
+  if (orgId) {
+    if (configuredOrgId ? orgId === configuredOrgId : Boolean(orgSlug?.toLowerCase().includes("northline"))) {
+      return true;
+    }
   }
 
-  const client = await clerkClient();
-  const memberships = await client.users.getOrganizationMembershipList({ userId });
-  return memberships.data.some((membership) =>
-    isNorthlineOrg(
-      membership.organization.id,
-      membership.organization.slug,
-      membership.organization.name,
-    )
-  );
-}
+  return checkClerkOrgMembership(userId);
+});
 
 /** Resolves an active Northline organization member to their linked clinic role. Cached per request. */
 export const getSession = cache(async (): Promise<Session> => {

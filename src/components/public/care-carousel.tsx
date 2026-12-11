@@ -9,8 +9,8 @@ type CareService = { title: string; description: string };
 
 const serviceImages = [
   { src: "/images/hero-services.jpg", alt: "Illustrative dental care setting" },
-  { src: "/images/case-2-after.jpg", alt: "Illustrative stock image for restorative dentistry" },
-  { src: "/images/case-5-after.jpg", alt: "Illustrative stock image for smile care" },
+  { src: "/images/case-2-after.jpg", alt: "restorative dentistry" },
+  { src: "/images/case-5-after.jpg", alt: "smile care" },
 ];
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";

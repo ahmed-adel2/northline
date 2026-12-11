@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { clinicSettings, getDb } from "@/db";
 
@@ -18,21 +19,36 @@ export const DEFAULT_OPENING_HOURS: OpeningHour[] = [
   { day: "Saturday", from: "09:00", to: "13:00", open: true },
 ];
 
+const fetchPublicClinicSettingsRow = unstable_cache(
+  async () => {
+    const [row] = await getDb()
+      .select({
+        clinicName: clinicSettings.clinicName,
+        branchName: clinicSettings.branchName,
+        address: clinicSettings.address,
+        phone: clinicSettings.phone,
+        email: clinicSettings.email,
+        taxId: clinicSettings.taxId,
+        publicPricelist: clinicSettings.publicPricelist,
+        loyaltyEnabled: clinicSettings.loyaltyEnabled,
+        openingHours: clinicSettings.openingHours,
+      })
+      .from(clinicSettings)
+      .limit(1);
+    return row ?? null;
+  },
+  ["public-clinic-settings"],
+  { revalidate: 60, tags: ["clinic-settings"] },
+);
+
 export const getPublicClinicSettings = cache(async () => {
-  const [row] = await getDb()
-    .select({
-      clinicName: clinicSettings.clinicName,
-      branchName: clinicSettings.branchName,
-      address: clinicSettings.address,
-      phone: clinicSettings.phone,
-      email: clinicSettings.email,
-      taxId: clinicSettings.taxId,
-      publicPricelist: clinicSettings.publicPricelist,
-      loyaltyEnabled: clinicSettings.loyaltyEnabled,
-      openingHours: clinicSettings.openingHours,
-    })
-    .from(clinicSettings)
-    .limit(1);
+  let row: Awaited<ReturnType<typeof fetchPublicClinicSettingsRow>> | null = null;
+
+  try {
+    row = await fetchPublicClinicSettingsRow();
+  } catch (error) {
+    console.error("Failed to load public clinic settings", error);
+  }
 
   const openingHours =
     Array.isArray(row?.openingHours) && row.openingHours.length === 7

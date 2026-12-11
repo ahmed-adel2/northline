@@ -12,7 +12,13 @@ function connect() {
     );
   }
   // prepare:false is required for Supabase's transaction pooler (port 6543).
-  return (g.__sql ??= postgres(url, { prepare: false, max: 5, idle_timeout: 20 }));
+  return (g.__sql ??= postgres(url, {
+    prepare: false,
+    max: 10,
+    idle_timeout: 20,
+    max_lifetime: 300,
+    connect_timeout: 10,
+  }));
 }
 
 export function getDb() {

@@ -7,10 +7,10 @@ import { waLink } from "@/lib/format";
 
 const treatments = [
   { name: "Consultation", image: "/images/case-3-before.jpg", alt: "Illustrative photo of a patient at a dental visit" },
-  { name: "Crowns", image: "/images/case-6-after.jpg", alt: "Illustrative stock photo for crown treatment" },
-  { name: "Implants", image: "/images/case-2-after.jpg", alt: "Illustrative stock photo for implant treatment" },
-  { name: "Braces", image: "/images/case-5-after.jpg", alt: "Illustrative stock photo for orthodontic treatment" },
-  { name: "Root canal", image: "/images/case-photo-before.jpg", alt: "Illustrative stock photo for root canal treatment" },
+  { name: "Crowns", image: "/images/case-6-after.jpg", alt: "crown treatment" },
+  { name: "Implants", image: "/images/case-2-after.jpg", alt: "implant treatment" },
+  { name: "Braces", image: "/images/case-5-after.jpg", alt: "orthodontic treatment" },
+  { name: "Root canal", image: "/images/case-photo-before.jpg", alt: "root canal treatment" },
 ] as const;
 
 function CheckIcon() {
@@ -105,7 +105,7 @@ export function AppointmentRequestDemo({ clinicPhone }: { clinicPhone: string })
             <div className={`treatment-preview${selectedTreatment ? " has-selection" : ""}`} aria-live="polite">
               {selectedTreatment ? <>
                 <Image src={selectedTreatment.image} alt={selectedTreatment.alt} fill sizes="(max-width: 767px) 80vw, 260px" />
-                <span className="treatment-preview-caption">{selectedTreatment.name}<small>Illustrative stock image</small></span>
+                <span className="treatment-preview-caption">{selectedTreatment.name}</span>
               </> : <p>Select a treatment to see an example image.</p>}
             </div>
           </div>

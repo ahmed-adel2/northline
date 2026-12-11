@@ -56,7 +56,7 @@ export function ExportAnalyticsButton({
       disabled={buckets.length === 0}
       title={buckets.length === 0 ? "No data in selected period to export" : `Export ${periodLabel} to Excel / CSV`}
     >
-      Export {range} to Excel / CSV
+      Export {range} to Excel
     </button>
   );
 }

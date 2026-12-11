@@ -76,11 +76,11 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
             <li>
               <Link
                 href="/loyalty-points"
-                className="button-secondary"
+                className="button-secondary mt-[2px]"
                 aria-current={pathname === "/loyalty-points" ? "page" : undefined}
                 onClick={() => setMobileMenuOpen(false)}
               >
-                Patient account
+                Loyalty Points
               </Link>
             </li>
           </ul>
@@ -114,9 +114,9 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
               href="/loyalty-points"
               className="button button-header button-staff-badge"
               id="loyalty-points-button"
-              title="Open patient account"
+              title="Open loyalty points"
             >
-              <span>Patient account</span>
+              <span>Loyalty Points</span>
             </Link>
           )}
 
