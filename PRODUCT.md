@@ -58,7 +58,7 @@ The core operating loop is: find or register a patient, book a visit, check in, 
 - `/checkin`: Clerk sign-in required; records an arrival and attempts to match it to a patient by email or phone.
 - `/sign-in` and `/sign-up`: Clerk-hosted account flows.
 
-The contact page reads clinic opening hours and the next 14 days of appointment availability. A visitor can submit a 30-minute booking request to the database; it is not confirmed until staff review it in `/reservations`. Signed-in patients matched through a verified email address or phone number can review request status and visit dates, opt in to generic in-app updates, and request cancellation of their next future confirmed visit. Staff approve or decline cancellation requests. The patient hub does not expose clinical notes, diagnoses, invoices, payments, or patient balances. Confirmation and reminder entries are in-app only; there is no push, SMS, email, or WhatsApp automation.
+The contact page reads clinic opening hours and the next 14 days of appointment availability. A visitor can submit a 30-minute booking request to the database; it is not confirmed until staff review it in `/reservations`. Signed-in patients matched through a verified email address or phone number can review request status and visit dates, opt in to in-app updates, and request cancellation of their next future confirmed visit. Staff approve or decline cancellation requests. Opted-in patients receive in-app appointment confirmation, reminder, reschedule, and cancellation notices. The patient hub does not expose clinical notes, diagnoses, invoices, payments, or patient balances. These notices are in-app only; there is no push, SMS, email, or WhatsApp automation.
 
 ### Staff system
 

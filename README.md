@@ -9,7 +9,7 @@ Northline is a Next.js 16 dental-clinic application built on the DentoRash templ
 - Public clinic settings for name, address, phone, email, opening hours, pricelist, and loyalty
 - Clerk-backed patient check-in/arrival registration
 - Contact-page availability and database-backed booking requests; staff review requests in a reservation queue
-- Authenticated patient hub for appointment/request status, visit dates, opt-in in-app updates, and loyalty points (no clinical or financial record exposure)
+- Authenticated patient hub for appointment/request status, visit dates, opt-in in-app updates (including appointment confirmation, reminder, reschedule, and cancellation notices), and loyalty points (no clinical or financial record exposure)
 
 ### Staff system
 
