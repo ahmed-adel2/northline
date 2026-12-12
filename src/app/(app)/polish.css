@@ -1738,6 +1738,112 @@
   background: #94a3b8;
 }
 
+.inventory-data-table .badge-low {
+  color: #991b1b;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.inventory-data-table .badge-low::before {
+  background: #dc2626;
+}
+
+.inventory-data-table .badge-in-stock {
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+.inventory-data-table .badge-in-stock::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #16a34a;
+}
+
+.inventory-actions-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.inventory-actions-trigger {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid var(--clinic-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--clinic-surface);
+  color: var(--clinic-ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.inventory-actions-trigger:hover,
+.inventory-actions-trigger[aria-expanded="true"] {
+  border-color: var(--clinic-teal);
+  background: var(--clinic-teal-tint);
+  color: var(--clinic-teal-deep);
+}
+
+.inventory-actions-trigger:focus-visible {
+  outline: 3px solid var(--clinic-teal);
+  outline-offset: 2px;
+}
+
+.inventory-actions-trigger svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.inventory-actions-menu-items {
+  position: fixed;
+  z-index: 1100;
+  display: grid;
+  min-width: 12rem;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  overflow-y: auto;
+  padding: 0.35rem;
+  border: 1px solid var(--clinic-hairline);
+  border-radius: var(--radius-md);
+  background: var(--clinic-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.inventory-actions-menu-items button {
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--clinic-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.inventory-actions-menu-items button:hover,
+.inventory-actions-menu-items button:focus-visible {
+  background: var(--clinic-ground);
+}
+
+.inventory-actions-menu-items button:focus-visible {
+  outline: 2px solid var(--clinic-teal);
+  outline-offset: -2px;
+}
+
+.inventory-actions-menu-items button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.inventory-actions-menu-items .inventory-actions-menu-delete {
+  color: #991b1b;
+}
+
 /* ==========================================================
    §11  RESPONSIVE MOBILE VIEWPORTS
    ========================================================== */
@@ -2145,6 +2251,88 @@
   min-height: 2.6rem;
 }
 
+.invoice-table-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.invoice-table-count {
+  margin: 0 0 0.35rem;
+  color: var(--clinic-muted);
+  font-size: 0.82rem;
+}
+
+.invoice-table-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.65rem;
+}
+
+.invoice-date-range-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--clinic-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.invoice-date-range-select {
+  min-width: 12rem;
+  height: 2.6rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--clinic-hairline);
+  border-radius: var(--radius-md);
+  background: var(--clinic-surface);
+  color: var(--clinic-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.invoice-date-range-select:focus-visible {
+  outline: 3px solid var(--clinic-teal);
+  outline-offset: 2px;
+}
+
+.invoice-table-controls .button {
+  min-height: 2.6rem;
+}
+
+.invoice-empty-state {
+  padding: 1.5rem !important;
+  color: var(--clinic-muted) !important;
+  text-align: center !important;
+}
+
+.invoice-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  color: var(--clinic-muted);
+  font-size: 0.82rem;
+}
+
+.invoice-pagination .button {
+  min-height: 2.6rem;
+}
+
+.actions-menu-delete {
+  color: var(--clinic-danger) !important;
+}
+
+.invoice-actions-popover .actions-menu-delete:disabled,
+.insurance-actions-popover .actions-menu-delete:disabled {
+  color: var(--clinic-muted) !important;
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .insurance-pill {
   display: inline-flex;
   align-items: center;
@@ -2346,9 +2534,313 @@
   gap: 1.5rem;
 }
 
+.treatment-plan-export-toolbar {
+  margin: 0 0 0.75rem;
+}
+
+.treatment-plan-export-toolbar .history-export-count {
+  margin: 0 0 0.35rem;
+}
+
+.treatment-plan-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  color: var(--clinic-muted);
+  font-size: 0.82rem;
+}
+
+.treatment-plan-pagination .button {
+  min-height: 2.6rem;
+}
+
 .treatment-plan-card {
-  overflow: hidden;
+  position: relative;
+  overflow: visible;
   border-radius: var(--radius-lg);
+  padding: 1.5rem 1.75rem;
+}
+
+.treatment-plan-card.has-open-actions {
+  z-index: 2;
+}
+
+.treatment-plan-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.treatment-plan-menu {
+  position: relative;
+}
+
+.treatment-plan-menu > summary {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 1px solid var(--clinic-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--clinic-surface);
+  color: var(--clinic-ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.treatment-plan-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.treatment-plan-menu > summary:focus-visible {
+  outline: 3px solid var(--clinic-teal);
+  outline-offset: 3px;
+}
+
+.treatment-plan-menu > summary svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.treatment-plan-menu-items {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-end: 0;
+  display: grid;
+  min-width: 13rem;
+  padding: 0.35rem;
+  border: 1px solid var(--clinic-hairline);
+  border-radius: var(--radius-md);
+  background: var(--clinic-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.treatment-plan-menu-items button {
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--clinic-ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.treatment-plan-menu-items button:hover,
+.treatment-plan-menu-items button:focus-visible {
+  background: var(--clinic-ground);
+}
+
+.treatment-plan-menu-items .treatment-plan-menu-delete {
+  color: var(--clinic-danger);
+}
+
+.treatment-stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.treatment-details-panel {
+  min-width: 0;
+  margin-top: 1.25rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.treatment-stage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.treatment-stage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--clinic-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--clinic-ground);
+}
+
+.treatment-stage-details {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.treatment-stage-copy {
+  display: block;
+  min-width: 0;
+}
+
+.treatment-stage-name,
+.treatment-stage-notes {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.treatment-stage-name {
+  color: var(--clinic-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.treatment-stage-notes {
+  color: var(--clinic-muted);
+  font-size: 0.8rem;
+}
+
+.treatment-stage-no-tooth {
+  width: 26px;
+  color: var(--clinic-muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.treatment-stage-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-shrink: 0;
+}
+
+.treatment-stage-amount {
+  color: var(--clinic-muted);
+  font-family: var(--font-geist-mono);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.treatment-stage-menu {
+  position: relative;
+  display: none;
+  flex-shrink: 0;
+}
+
+.treatment-stage-menu > summary {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid var(--clinic-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--clinic-surface);
+  color: var(--clinic-ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.treatment-stage-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.treatment-stage-menu > summary:focus-visible {
+  outline: 3px solid var(--clinic-teal);
+  outline-offset: 3px;
+}
+
+.treatment-stage-menu > summary svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.treatment-stage-menu-items {
+  position: absolute;
+  z-index: 12;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-end: 0;
+  display: grid;
+  min-width: 10rem;
+  max-width: calc(100vw - 1rem);
+  padding: 0.35rem;
+  border: 1px solid var(--clinic-hairline);
+  border-radius: var(--radius-md);
+  background: var(--clinic-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.treatment-stage-menu-items button {
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--clinic-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.treatment-stage-menu-items button:hover,
+.treatment-stage-menu-items button:focus-visible {
+  background: var(--clinic-ground);
+}
+
+.treatment-stage-menu-items button:focus-visible {
+  outline: 3px solid var(--clinic-teal);
+  outline-offset: 2px;
+}
+
+.treatment-stage-menu-items button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.treatment-stage-menu-items .treatment-stage-menu-delete {
+  color: var(--clinic-danger);
+}
+
+.treatment-stage-action {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--clinic-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--clinic-surface);
+  color: var(--clinic-ink);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.treatment-stage-action:hover,
+.treatment-stage-action:focus-visible {
+  background: var(--clinic-ground);
+}
+
+.treatment-stage-action:focus-visible {
+  outline: 3px solid var(--clinic-teal);
+  outline-offset: 2px;
+}
+
+.treatment-stage-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.treatment-stage-action-delete {
+  color: var(--clinic-danger);
+}
+
+.patient-records-heading {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.patient-export-button {
+  flex-shrink: 0;
 }
 
 .treatment-plan-card .progress-bar-track {
@@ -3034,6 +3526,23 @@
 
 .modal-card.modal-card-lg {
   max-width: 680px;
+}
+
+.reference-history-modal {
+  min-height: min(22rem, calc(100dvh - 5.5rem));
+}
+
+.reference-history-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reference-history-table {
+  width: 100%;
+  min-width: 0;
 }
 
 @keyframes modalScaleIn {

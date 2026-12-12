@@ -1,21 +1,141 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { formatCurrency } from "@/lib/format";
 import { ArrowUpRight } from "@/components/icons";
 import { useScrollEdge } from "@/lib/use-scroll-edge";
-import { addInventoryItem, restockInventoryItem } from "./actions";
+import { addInventoryItem, deleteInventoryItem, updateInventoryItem } from "./actions";
 import { InventoryItem } from "@/db";
 
 const CATEGORIES = ["All", "Restorative", "Hygiene", "Anaesthesia", "PPE", "Impressions", "Prosthetics", "Sterilisation"];
 
+function InventoryItemActions({
+  item,
+  disabled,
+  onEdit,
+  onDelete,
+}: {
+  item: InventoryItem;
+  disabled: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuId = `inventory-actions-${item.id}`;
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !containerRef.current?.contains(event.target) &&
+        !menuRef.current?.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    const closeOnViewportChange = () => setOpen(false);
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("scroll", closeOnViewportChange, true);
+    window.addEventListener("resize", closeOnViewportChange);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("scroll", closeOnViewportChange, true);
+      window.removeEventListener("resize", closeOnViewportChange);
+    };
+  }, [open]);
+
+  const toggleMenu = () => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+
+    const bounds = triggerRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    const menuWidth = 192;
+    const menuHeight = 100;
+    const left = Math.max(8, Math.min(bounds.right - menuWidth, window.innerWidth - menuWidth - 8));
+    const top = bounds.bottom + menuHeight + 8 <= window.innerHeight
+      ? bounds.bottom + 6
+      : Math.max(8, bounds.top - menuHeight - 6);
+    setMenuPosition({ top, left });
+    setOpen(true);
+  };
+
+  return (
+    <div className="inventory-actions-menu" ref={containerRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="inventory-actions-trigger"
+        aria-label={`More actions for ${item.name}`}
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={toggleMenu}
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="19" cy="12" r="1.8" />
+        </svg>
+      </button>
+      {open && menuPosition && typeof document !== "undefined" && createPortal(
+        <div
+          ref={menuRef}
+          id={menuId}
+          className="inventory-actions-menu-items"
+          role="group"
+          aria-label={`Actions for ${item.name}`}
+          style={{ position: "fixed", top: menuPosition.top, left: menuPosition.left, right: "auto", bottom: "auto" }}
+        >
+          <button type="button" disabled={disabled} onClick={() => { setOpen(false); onEdit(); }}>
+            Edit item
+          </button>
+          <button
+            type="button"
+            className="inventory-actions-menu-delete"
+            disabled={disabled}
+            onClick={() => { setOpen(false); onDelete(); }}
+          >
+            Delete item
+          </button>
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
 export function InventoryClient({ initialItems }: { initialItems: InventoryItem[] }) {
-  const [items, setItems] = useState<InventoryItem[]>(initialItems);
+  const router = useRouter();
+  const items = initialItems;
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [restockModalItem, setRestockModalItem] = useState<InventoryItem | null>(null);
-  const [restockQty, setRestockQty] = useState("10");
+  const [editModalItem, setEditModalItem] = useState<InventoryItem | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState("");
+  const [editQuantityChange, setEditQuantityChange] = useState("0");
+  const [editMinQty, setEditMinQty] = useState("");
+  const [editCost, setEditCost] = useState("");
+  const [editSupplier, setEditSupplier] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   // New item form state
@@ -63,11 +183,13 @@ export function InventoryClient({ initialItems }: { initialItems: InventoryItem[
 
     try {
       const res = await addInventoryItem(fd);
-      if (res.ok && res.data) {
-        setItems([res.data as InventoryItem, ...items]);
-        setIsAddModalOpen(false);
-        setNewName("");
+      if (!res.ok) {
+        alert(res.error ?? "Failed to add inventory item.");
+        return;
       }
+      setIsAddModalOpen(false);
+      setNewName("");
+      router.refresh();
     } catch (err) {
       alert("Failed to add inventory item: " + (err instanceof Error ? err.message : String(err)));
     } finally {
@@ -75,25 +197,60 @@ export function InventoryClient({ initialItems }: { initialItems: InventoryItem[
     }
   };
 
-  // Handle Restock in DB
-  const handleRestock = async (e: React.FormEvent) => {
+  const openEditItem = (item: InventoryItem) => {
+    setEditModalItem(item);
+    setEditName(item.name);
+    setEditCategory(item.category);
+    setEditQuantityChange("0");
+    setEditMinQty(String(item.minQuantity));
+    setEditCost(item.unitCost);
+    setEditSupplier(item.supplier ?? "");
+  };
+
+  const handleUpdateItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!restockModalItem) return;
-    const addQty = parseInt(restockQty, 10) || 0;
-    if (addQty <= 0) return;
+    if (!editModalItem) return;
+
+    const formData = new FormData();
+    formData.set("id", editModalItem.id);
+    formData.set("name", editName);
+    formData.set("category", editCategory);
+    formData.set("quantityChange", editQuantityChange);
+    formData.set("minQuantity", editMinQty);
+    formData.set("unitCost", editCost);
+    formData.set("supplier", editSupplier);
 
     setSubmitting(true);
     try {
-      const res = await restockInventoryItem(restockModalItem.id, addQty);
-      if (res.ok && res.data) {
-        setItems((prev) =>
-          prev.map((i) => (i.id === restockModalItem.id ? (res.data as InventoryItem) : i))
-        );
-        setRestockModalItem(null);
-        setRestockQty("10");
+      const result = await updateInventoryItem(formData);
+      if (!result.ok) {
+        alert(result.error ?? "Failed to update the inventory item.");
+        return;
       }
-    } catch (err) {
-      alert("Failed to restock item: " + (err instanceof Error ? err.message : String(err)));
+      setEditModalItem(null);
+      router.refresh();
+    } catch (error) {
+      alert("Failed to update the inventory item: " + (error instanceof Error ? error.message : String(error)));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteItem = async (item: InventoryItem) => {
+    if (!window.confirm(`Delete ${item.name} (${item.sku})? Items with stock history cannot be deleted.`)) {
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await deleteInventoryItem(item.id);
+      if (!result.ok) {
+        alert(result.error ?? "Failed to delete the inventory item.");
+        return;
+      }
+      router.refresh();
+    } catch (error) {
+      alert("Failed to delete the inventory item: " + (error instanceof Error ? error.message : String(error)));
     } finally {
       setSubmitting(false);
     }
@@ -189,17 +346,12 @@ export function InventoryClient({ initialItems }: { initialItems: InventoryItem[
                   <span className={`badge badge-${item.status}`}>{item.status}</span>
                 </td>
                 <td data-label="Action">
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    style={{ fontSize: "0.75rem", padding: "0.25rem 0.65rem", minHeight: "28px" }}
-                    onClick={() => {
-                      setRestockModalItem(item);
-                      setRestockQty("10");
-                    }}
-                  >
-                    Restock
-                  </button>
+                  <InventoryItemActions
+                    item={item}
+                    disabled={submitting}
+                    onEdit={() => openEditItem(item)}
+                    onDelete={() => void handleDeleteItem(item)}
+                  />
                 </td>
               </tr>
             ))}
@@ -351,61 +503,132 @@ export function InventoryClient({ initialItems }: { initialItems: InventoryItem[
         </div>
       )}
 
-      {/* Restock Modal */}
-      {restockModalItem && (
-        <div className="modal-backdrop" onClick={() => setRestockModalItem(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      {editModalItem && (
+        <div className="modal-backdrop" onClick={() => setEditModalItem(null)}>
+          <div className="modal-card modal-card-lg" onClick={(event) => event.stopPropagation()}>
             <div className="modal-header-strip">
               <div className="modal-header-titles">
-                <span className="modal-category-badge">Stock Replenishment</span>
-                <h2>Restock {restockModalItem.name}</h2>
-                <p>Receive shipments and update live clinic warehouse quantities</p>
+                <span className="modal-category-badge">Inventory maintenance</span>
+                <h2>Edit {editModalItem.name}</h2>
+                <p>Update item details or adjust on-hand stock; stock changes are recorded in movement history.</p>
               </div>
               <button
                 type="button"
                 className="modal-close-btn"
-                onClick={() => setRestockModalItem(null)}
+                onClick={() => setEditModalItem(null)}
                 aria-label="Close dialog"
               >
                 ✕
               </button>
             </div>
-            <form onSubmit={handleRestock} style={{ display: "contents" }}>
+            <form onSubmit={handleUpdateItem} style={{ display: "contents" }}>
               <div className="modal-body">
-                <div className="modal-info-banner">
-                  <span>
-                    Current Stock: <strong>{restockModalItem.quantity} {restockModalItem.unit}s</strong> · Minimum Threshold: <strong>{restockModalItem.minQuantity} {restockModalItem.unit}s</strong>
-                  </span>
+                <div className="modal-grid-2">
+                  <div className="modal-field">
+                    <label htmlFor="edit-inventory-name">Item name</label>
+                    <input
+                      id="edit-inventory-name"
+                      className="modal-input"
+                      value={editName}
+                      onChange={(event) => setEditName(event.target.value)}
+                      maxLength={120}
+                      required
+                    />
+                  </div>
+                  <div className="modal-field">
+                    <label htmlFor="edit-inventory-category">Category</label>
+                    <select
+                      id="edit-inventory-category"
+                      className="modal-select"
+                      value={editCategory}
+                      onChange={(event) => setEditCategory(event.target.value)}
+                      required
+                    >
+                      {CATEGORIES.filter((category) => category !== "All").map((category) => (
+                        <option key={category} value={category}>{category}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
-                <div className="modal-field">
-                  <label>
-                    Quantity to Receive ({restockModalItem.unit}s)
-                    <span className="modal-field-hint">Delivered units</span>
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    placeholder="e.g. 10"
-                    value={restockQty}
-                    onChange={(e) => setRestockQty(e.target.value)}
-                    className="modal-input"
-                  />
+                <div className="modal-info-banner">
+                  Unit: <strong>{editModalItem.unit}</strong> · Current stock: <strong>{editModalItem.quantity}</strong>
+                </div>
+
+                <div className="modal-grid-2">
+                  <div className="modal-field">
+                    <label htmlFor="edit-inventory-quantity">
+                      Stock change (+ to increase, - to decrease)
+                    </label>
+                    <input
+                      id="edit-inventory-quantity"
+                      className="modal-input"
+                      type="number"
+                      step="1"
+                      min={-editModalItem.quantity}
+                      max={1000000 - editModalItem.quantity}
+                      value={editQuantityChange}
+                      onChange={(event) => setEditQuantityChange(event.target.value)}
+                      required
+                    />
+                    <span className="modal-field-hint">Use 0 to leave the quantity unchanged.</span>
+                  </div>
+                  <div className="modal-field">
+                    <label htmlFor="edit-inventory-minimum">Minimum safety level</label>
+                    <input
+                      id="edit-inventory-minimum"
+                      className="modal-input"
+                      type="number"
+                      min="0"
+                      max="1000000"
+                      step="1"
+                      value={editMinQty}
+                      onChange={(event) => setEditMinQty(event.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="modal-grid-2">
+                  <div className="modal-field">
+                    <label htmlFor="edit-inventory-cost">Unit cost (EGP)</label>
+                    <input
+                      id="edit-inventory-cost"
+                      className="modal-input"
+                      type="number"
+                      min="0"
+                      max="1000000000"
+                      step="0.01"
+                      value={editCost}
+                      onChange={(event) => setEditCost(event.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="modal-field">
+                    <label htmlFor="edit-inventory-supplier">Supplier</label>
+                    <input
+                      id="edit-inventory-supplier"
+                      className="modal-input"
+                      value={editSupplier}
+                      onChange={(event) => setEditSupplier(event.target.value)}
+                      maxLength={120}
+                    />
+                  </div>
                 </div>
               </div>
-
               <div className="modal-footer">
-                <button type="button" className="button button-secondary" onClick={() => setRestockModalItem(null)}>
+                <button type="button" className="button button-secondary" onClick={() => setEditModalItem(null)}>
                   Cancel
                 </button>
-                <button type="submit" disabled={submitting} className="button button-primary">
-                  {submitting ? "Saving to database..." : "Confirm Delivery & Save to DB"}
+                <button type="submit" className="button button-primary" disabled={submitting}>
+                  {submitting ? "Saving changes..." : "Save changes"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
     </div>
   );
 }

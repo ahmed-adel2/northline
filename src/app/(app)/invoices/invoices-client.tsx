@@ -2,23 +2,28 @@
 
 import { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { downloadCsv, formatCurrency, fmtDate as formatDate, fmtDateTime } from "@/lib/format";
+import { addDays, downloadCsv, formatCurrency, fmtDate as formatDate, fmtDateTime, todayISO } from "@/lib/format";
 import { ArrowUpRight } from "@/components/icons";
-import { createInvoice, recordInvoicePayment, logReportExport, updateInvoice } from "./actions";
+import { createInvoice, deleteInvoice, recordInvoicePayment, logReportExport, updateInvoice } from "./actions";
 import { Invoice } from "@/db";
 
 const STATUS_FILTERS = ["All", "issued", "paid", "partial", "overdue", "draft"];
+const INVOICE_PAGE_SIZE = 10;
+
+type InvoiceDateRange = "last-week" | "last-month" | "all-time";
 
 function InvoiceRowActions({
   invoice,
   onEdit,
   onPrint,
   onRecordPayment,
+  onDelete,
 }: {
   invoice: Invoice;
   onEdit: () => void;
   onPrint: () => void;
   onRecordPayment: () => void;
+  onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
@@ -68,7 +73,7 @@ function InvoiceRowActions({
     const bounds = triggerRef.current?.getBoundingClientRect();
     if (!bounds) return;
     const menuWidth = 144;
-    const menuHeight = parseFloat(invoice.balance) > 0 ? 124 : 84;
+    const menuHeight = parseFloat(invoice.balance) > 0 ? 190 : 145;
     const left = Math.max(8, Math.min(bounds.right - menuWidth, window.innerWidth - menuWidth - 8));
     const top = bounds.bottom + menuHeight + 8 <= window.innerHeight
       ? bounds.bottom + 6
@@ -114,6 +119,9 @@ function InvoiceRowActions({
               Confirm payment
             </button>
           )}
+          <button type="button" className="button button-secondary actions-menu-delete" onClick={() => { setOpen(false); onDelete(); }}>
+            Delete
+          </button>
         </div>,
         document.body,
       )}
@@ -135,6 +143,8 @@ export function InvoicesClient({
   const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [dateRange, setDateRange] = useState<InvoiceDateRange>("all-time");
+  const [invoicePage, setInvoicePage] = useState(1);
   const [showInvoiceOverflowHint, setShowInvoiceOverflowHint] = useState(false);
   const invoiceTableWrapRef = useRef<HTMLDivElement>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -162,17 +172,41 @@ export function InvoicesClient({
   const newInvoiceTotal = newSubtotalAmount + newTaxAmount;
 
   const filteredInvoices = useMemo(() => {
-    return invoices.filter((inv) => {
-      const matchSearch =
-        inv.patientName.toLowerCase().includes(search.toLowerCase()) ||
-        inv.invoiceNo.toLowerCase().includes(search.toLowerCase()) ||
-        (inv.insurance && inv.insurance.toLowerCase().includes(search.toLowerCase()));
-      const matchStatus =
-        statusFilter === "All" ||
-        inv.status.toLowerCase() === statusFilter.toLowerCase();
-      return matchSearch && matchStatus;
-    });
-  }, [invoices, search, statusFilter]);
+    const today = todayISO();
+    const cutoff = dateRange === "last-week"
+      ? addDays(today, -6)
+      : dateRange === "last-month"
+        ? addDays(today, -29)
+        : null;
+
+    return invoices
+      .filter((inv) => {
+        const matchSearch =
+          inv.patientName.toLowerCase().includes(search.toLowerCase()) ||
+          inv.invoiceNo.toLowerCase().includes(search.toLowerCase()) ||
+          (inv.insurance && inv.insurance.toLowerCase().includes(search.toLowerCase()));
+        const matchStatus =
+          statusFilter === "All" ||
+          inv.status.toLowerCase() === statusFilter.toLowerCase();
+        const matchDate = cutoff === null ||
+          (inv.issueDate >= cutoff && inv.issueDate <= today);
+        return matchSearch && matchStatus && matchDate;
+      })
+      .sort((a, b) =>
+        b.issueDate.localeCompare(a.issueDate) ||
+        b.createdAt.getTime() - a.createdAt.getTime(),
+      );
+  }, [invoices, search, statusFilter, dateRange]);
+  const totalInvoicePages = Math.max(1, Math.ceil(filteredInvoices.length / INVOICE_PAGE_SIZE));
+  const currentInvoicePage = Math.min(invoicePage, totalInvoicePages);
+  const visibleInvoices = filteredInvoices.slice(
+    (currentInvoicePage - 1) * INVOICE_PAGE_SIZE,
+    currentInvoicePage * INVOICE_PAGE_SIZE,
+  );
+  const firstVisibleInvoice = filteredInvoices.length === 0
+    ? 0
+    : (currentInvoicePage - 1) * INVOICE_PAGE_SIZE + 1;
+  const lastVisibleInvoice = Math.min(currentInvoicePage * INVOICE_PAGE_SIZE, filteredInvoices.length);
 
   useEffect(() => {
     const tableWrap = invoiceTableWrapRef.current;
@@ -217,7 +251,7 @@ export function InvoicesClient({
   // Export report to CSV/Excel and log in database
   const handleExportCSV = async () => {
     try {
-      await logReportExport("invoices_excel_sheet", `Filter: ${statusFilter}, Search: ${search}`);
+      await logReportExport("invoices_excel_sheet", `Date range: ${dateRange}, Status: ${statusFilter}, Search: ${search}`);
     } catch (e) {
       console.warn("Audit log for export skipped:", e);
     }
@@ -343,6 +377,23 @@ export function InvoicesClient({
     setPrintingInvoice(invoice);
   };
 
+  const handleDeleteInvoice = async (invoice: Invoice) => {
+    if (!window.confirm(`Permanently delete invoice ${invoice.invoiceNo}? It will be removed from billing and analytics.`)) {
+      return;
+    }
+
+    try {
+      const result = await deleteInvoice(invoice.id);
+      if (!result.ok) {
+        window.alert(result.error || "The invoice could not be deleted.");
+        return;
+      }
+      setInvoices((current) => current.filter((item) => item.id !== invoice.id));
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "The invoice could not be deleted.");
+    }
+  };
+
   const printInvoiceNow = () => {
     document.body.classList.add("printing-invoice");
     window.addEventListener("afterprint", () => {
@@ -365,9 +416,6 @@ export function InvoicesClient({
           </p>
         </div>
         <div className="header-actions">
-          <button type="button" className="button button-secondary" onClick={handleExportCSV}>
-            <span>Export to Excel</span>
-          </button>
           <button type="button" className="button button-primary" onClick={() => { setCreateError(""); setIsModalOpen(true); }}>
             <span>New invoice</span> <ArrowUpRight />
           </button>
@@ -398,7 +446,10 @@ export function InvoicesClient({
           type="text"
           placeholder="Search by invoice #, patient, or insurer..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setInvoicePage(1);
+          }}
           className="filter-search"
         />
         <div className="filter-chips">
@@ -407,7 +458,10 @@ export function InvoicesClient({
               type="button"
               key={st}
               className={`filter-chip ${statusFilter === st ? "active" : ""}`}
-              onClick={() => setStatusFilter(st)}
+              onClick={() => {
+                setStatusFilter(st);
+                setInvoicePage(1);
+              }}
             >
               {st === "All" ? "All Invoices" : st.charAt(0).toUpperCase() + st.slice(1)}
             </button>
@@ -416,6 +470,32 @@ export function InvoicesClient({
       </div>
 
       {/* Invoices Table */}
+      <div className="invoice-table-toolbar">
+        <p className="invoice-table-count">
+          Showing {firstVisibleInvoice}–{lastVisibleInvoice} of {filteredInvoices.length} invoices
+        </p>
+        <div className="invoice-table-controls">
+          <label className="invoice-date-range-label" htmlFor="invoice-date-range">
+            <span>Issue date</span>
+            <select
+              id="invoice-date-range"
+              className="invoice-date-range-select"
+              value={dateRange}
+              onChange={(event) => {
+                setDateRange(event.target.value as InvoiceDateRange);
+                setInvoicePage(1);
+              }}
+            >
+              <option value="last-week">Last week (7 days)</option>
+              <option value="last-month">Last month (30 days)</option>
+              <option value="all-time">All time</option>
+            </select>
+          </label>
+          <button type="button" className="button button-secondary" onClick={handleExportCSV}>
+            <span>Export to Excel</span>
+          </button>
+        </div>
+      </div>
       <div
         ref={invoiceTableWrapRef}
         className={`table-wrap card invoice-table-wrap${showInvoiceOverflowHint ? " has-overflow-hint" : ""}`}
@@ -437,7 +517,7 @@ export function InvoicesClient({
             </tr>
           </thead>
           <tbody>
-            {filteredInvoices.map((inv) => (
+            {visibleInvoices.map((inv) => (
               <tr key={inv.id}>
                 <td data-label="Invoice #" style={{ fontWeight: 650, fontFamily: "var(--font-geist-mono)" }}>{inv.invoiceNo}</td>
                 <td data-label="Patient" style={{ fontWeight: 600 }}>{inv.patientName}</td>
@@ -470,13 +550,40 @@ export function InvoicesClient({
                       setPaymentModalInvoice(inv);
                       setPaymentAmount(inv.balance);
                     }}
+                    onDelete={() => void handleDeleteInvoice(inv)}
                   />
                 </td>
               </tr>
             ))}
+            {visibleInvoices.length === 0 && (
+              <tr>
+                <td colSpan={11} className="invoice-empty-state">No invoices match these filters.</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
+      {filteredInvoices.length > INVOICE_PAGE_SIZE && (
+        <nav className="invoice-pagination" aria-label="Invoice table pages">
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={currentInvoicePage === 1}
+            onClick={() => setInvoicePage((page) => Math.max(1, page - 1))}
+          >
+            Previous
+          </button>
+          <span aria-live="polite">Page {currentInvoicePage} of {totalInvoicePages}</span>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={currentInvoicePage === totalInvoicePages}
+            onClick={() => setInvoicePage((page) => Math.min(totalInvoicePages, page + 1))}
+          >
+            Next
+          </button>
+        </nav>
+      )}
 
       {/* New Invoice Modal */}
       {isModalOpen && (

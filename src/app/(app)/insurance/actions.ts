@@ -182,6 +182,44 @@ export async function updateInsuranceClaim(claimId: string, formData: FormData) 
   return { ok: true, data: result.updated };
 }
 
+export async function deleteInsuranceClaim(claimId: string) {
+  const session = await requirePerm("invoices:write");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claimId)) {
+    return { ok: false, error: "Select a valid insurance claim." };
+  }
+
+  const result = await getDb().transaction(async (tx) => {
+    const [claim] = await tx.select().from(insuranceClaims)
+      .where(eq(insuranceClaims.id, claimId)).for("update").limit(1);
+    if (!claim) return { error: "Claim not found. Refresh and try again." };
+    const [reimbursement] = await tx.select({ id: insuranceReimbursements.id })
+      .from(insuranceReimbursements)
+      .where(eq(insuranceReimbursements.claimId, claimId))
+      .limit(1);
+    if (reimbursement) {
+      return { error: "This claim has recorded reimbursements and cannot be permanently deleted." };
+    }
+
+    const [deleted] = await tx.delete(insuranceClaims)
+      .where(eq(insuranceClaims.id, claimId))
+      .returning();
+    return { deleted };
+  });
+
+  if ("error" in result) return { ok: false, error: result.error };
+  if (!result.deleted) return { ok: false, error: "Claim could not be deleted." };
+
+  await logAudit(session, {
+    action: "delete",
+    entity: "insurance_claim",
+    entityId: result.deleted.id,
+    before: result.deleted,
+  });
+  revalidatePath("/insurance");
+  revalidatePath("/analytics");
+  return { ok: true, data: { id: result.deleted.id } };
+}
+
 export async function recordInsuranceReimbursement(formData: FormData) {
   const session = await requirePerm("finance:read");
   const claimId = str(formData, "claimId");

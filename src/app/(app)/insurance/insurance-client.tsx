@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { addDays, downloadCsv, formatCurrency, fmtDate as formatDate, todayISO } from "@/lib/format";
 import { ArrowUpRight } from "@/components/icons";
-import { createInsuranceClaim, approveInsuranceClaim, recordInsuranceReimbursement, updateInsuranceClaim } from "./actions";
+import { createInsuranceClaim, approveInsuranceClaim, deleteInsuranceClaim, recordInsuranceReimbursement, updateInsuranceClaim } from "./actions";
 import type { InsuranceClaim, InsuranceReimbursement } from "@/db";
 
 const CLAIM_FILTERS = ["All", "submitted", "approved", "partial", "rejected", "draft"];
@@ -20,13 +20,17 @@ type ReimbursementRow = Pick<InsuranceReimbursement, "id" | "claimId" | "paidDat
 function InsuranceClaimActions({
   claim,
   canApprove,
+  canDelete,
   onEdit,
   onApprove,
+  onDelete,
 }: {
   claim: InsuranceClaim;
   canApprove: boolean;
+  canDelete: boolean;
   onEdit: () => void;
   onApprove: () => void;
+  onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
@@ -76,7 +80,7 @@ function InsuranceClaimActions({
     const bounds = triggerRef.current?.getBoundingClientRect();
     if (!bounds) return;
     const menuWidth = 144;
-    const menuHeight = canApprove ? 88 : 48;
+    const menuHeight = canApprove ? 140 : 96;
     const left = Math.max(8, Math.min(bounds.right - menuWidth, window.innerWidth - menuWidth - 8));
     const top = bounds.bottom + menuHeight + 8 <= window.innerHeight
       ? bounds.bottom + 6
@@ -119,6 +123,15 @@ function InsuranceClaimActions({
               Approve
             </button>
           )}
+          <button
+            type="button"
+            className="button button-secondary actions-menu-delete"
+            disabled={!canDelete}
+            title={canDelete ? undefined : "Claims with recorded reimbursements cannot be deleted"}
+            onClick={() => { setOpen(false); onDelete(); }}
+          >
+            Delete
+          </button>
         </div>,
         document.body,
       )}
@@ -330,6 +343,24 @@ export function InsuranceClient({
     }
   };
 
+  const handleDeleteClaim = async (claim: InsuranceClaim) => {
+    if (!window.confirm(`Permanently delete claim ${claim.claimNo}? This cannot be undone.`)) {
+      return;
+    }
+
+    setActionError("");
+    try {
+      const result = await deleteInsuranceClaim(claim.id);
+      if (!result.ok) {
+        setActionError(result.error || "The claim could not be deleted.");
+        return;
+      }
+      setClaims((current) => current.filter((item) => item.id !== claim.id));
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "The claim could not be deleted.");
+    }
+  };
+
   const handleRecordReimbursement = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -504,7 +535,7 @@ export function InsuranceClient({
         </p>
         <div className="history-export-controls">
           <label className="history-export-label" htmlFor="insurance-history-range">
-            Export history
+            <span className="ml-1">Export history</span>
             <select
               id="insurance-history-range"
               className="history-export-select"
@@ -580,8 +611,10 @@ export function InsuranceClient({
                   <InsuranceClaimActions
                     claim={c}
                     canApprove={!["approved", "partial", "rejected"].includes(c.status)}
+                    canDelete={(reimbursementsByClaim.get(c.id)?.length ?? 0) === 0}
                     onEdit={() => openEditClaim(c)}
                     onApprove={() => handleApproveClaim(c.id)}
+                    onDelete={() => void handleDeleteClaim(c)}
                   />
                 </td>
               </tr>
@@ -593,7 +626,7 @@ export function InsuranceClient({
       {referenceHistoryClaim && (
         <div className="modal-backdrop" onClick={() => setReferenceHistoryClaim(null)}>
           <div
-            className="modal-card modal-card-lg"
+            className="modal-card modal-card-lg reference-history-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="reference-history-title"
@@ -619,8 +652,8 @@ export function InsuranceClient({
                 <p>No reimbursement history has been recorded for this claim.</p>
               </div>
             ) : (
-              <div className="table-wrap">
-                <table className="data-table" aria-label={`Reimbursement history for claim ${referenceHistoryClaim.claimNo}`}>
+              <div className="table-wrap reference-history-list">
+                <table className="data-table reference-history-table" aria-label={`Reimbursement history for claim ${referenceHistoryClaim.claimNo}`}>
                   <thead>
                     <tr>
                       <th scope="col">Received date</th>

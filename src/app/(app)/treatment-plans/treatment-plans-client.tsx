@@ -1,9 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { formatCurrency } from "@/lib/format";
+import { useEffect, useMemo, useState } from "react";
+import { addDays, downloadCsv, formatCurrency, todayISO } from "@/lib/format";
 import { ArrowUpRight } from "@/components/icons";
-import { createTreatmentPlan, togglePlanItemStatus, recordPlanPayment, PlanItem } from "./actions";
+import {
+  addTreatmentPlanStage,
+  createTreatmentPlan,
+  deleteTreatmentPlan,
+  deleteTreatmentPlanStage,
+  togglePlanItemStatus,
+  recordPlanPayment,
+  updateTreatmentPlanStage,
+  PlanItem,
+} from "./actions";
 import { TreatmentPlan } from "@/db";
 
 export interface PatientOption {
@@ -18,6 +27,10 @@ export interface DoctorOption {
   name: string;
 }
 
+const PLAN_PAGE_SIZE = 10;
+
+type PlanDateRange = "last-week" | "last-month" | "all-time";
+
 export function TreatmentPlansClient({
   initialPlans,
   patients,
@@ -29,12 +42,45 @@ export function TreatmentPlansClient({
 }) {
   const [plans, setPlans] = useState<TreatmentPlan[]>(initialPlans);
   const [isNewPlanModalOpen, setIsNewPlanModalOpen] = useState(false);
+  const [stagePlan, setStagePlan] = useState<TreatmentPlan | null>(null);
+  const [editingStageIndex, setEditingStageIndex] = useState<number | null>(null);
   const [paymentPlan, setPaymentPlan] = useState<TreatmentPlan | null>(null);
   const [paymentAmount, setPaymentAmount] = useState("1000");
   const [submitting, setSubmitting] = useState(false);
   const [patientSearch, setPatientSearch] = useState("");
   const [selectedPatient, setSelectedPatient] = useState<PatientOption | null>(null);
+  const [dateRange, setDateRange] = useState<PlanDateRange>("all-time");
+  const [planPage, setPlanPage] = useState(1);
   const [expandedPlanIds, setExpandedPlanIds] = useState<Record<string, boolean>>({});
+  const [openActionsPlanId, setOpenActionsPlanId] = useState<string | null>(null);
+  const [openStageActionsKey, setOpenStageActionsKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openActionsPlanId && !openStageActionsKey) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (
+        event.target instanceof Element &&
+        !event.target.closest(".treatment-plan-menu, .treatment-stage-menu")
+      ) {
+        setOpenActionsPlanId(null);
+        setOpenStageActionsKey(null);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      document.querySelector<HTMLElement>(
+        ".treatment-plan-menu[open] > summary, .treatment-stage-menu[open] > summary",
+      )?.focus();
+      setOpenActionsPlanId(null);
+      setOpenStageActionsKey(null);
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [openActionsPlanId, openStageActionsKey]);
 
   const toggleExpandPlan = (planId: string) => {
     setExpandedPlanIds((prev) => ({ ...prev, [planId]: !prev[planId] }));
@@ -47,6 +93,42 @@ export function TreatmentPlansClient({
   const [newTooth, setNewTooth] = useState("16");
   const [newUnitPrice, setNewUnitPrice] = useState("3500");
   const [newNotes, setNewNotes] = useState("");
+
+  const openNewPlan = () => {
+    setStagePlan(null);
+    setEditingStageIndex(null);
+    setNewProcedure("Crown (Zirconia)");
+    setNewTooth("16");
+    setNewUnitPrice("3500");
+    setNewNotes("");
+    setIsNewPlanModalOpen(true);
+  };
+
+  const openAddStage = (plan: TreatmentPlan) => {
+    setStagePlan(plan);
+    setEditingStageIndex(null);
+    setNewProcedure("");
+    setNewTooth("");
+    setNewUnitPrice("");
+    setNewNotes("");
+    setIsNewPlanModalOpen(true);
+  };
+
+  const openEditStage = (plan: TreatmentPlan, itemIdx: number, item: PlanItem) => {
+    setStagePlan(plan);
+    setEditingStageIndex(itemIdx);
+    setNewProcedure(item.procedure);
+    setNewTooth(item.tooth ?? "");
+    setNewUnitPrice(String(item.unitPrice));
+    setNewNotes(item.notes ?? "");
+    setIsNewPlanModalOpen(true);
+  };
+
+  const closePlanModal = () => {
+    setIsNewPlanModalOpen(false);
+    setStagePlan(null);
+    setEditingStageIndex(null);
+  };
 
   const matchingPatients = useMemo(() => {
     const query = patientSearch.trim().toLowerCase();
@@ -64,14 +146,63 @@ export function TreatmentPlansClient({
   }, [patientSearch, patients, selectedPatient]);
 
   const visiblePlans = useMemo(() => {
-    if (!selectedPatient) return plans;
+    const today = todayISO();
+    const cutoff = dateRange === "last-week"
+      ? addDays(today, -6)
+      : dateRange === "last-month"
+        ? addDays(today, -29)
+        : null;
 
-    return plans.filter(
+    const patientPlans = selectedPatient
+      ? plans.filter(
       (plan) =>
         plan.patientId === selectedPatient.id ||
-        (!plan.patientId && plan.patientName.toLowerCase() === selectedPatient.name.toLowerCase())
+          (!plan.patientId && plan.patientName.toLowerCase() === selectedPatient.name.toLowerCase())
+      )
+      : plans;
+
+    return patientPlans.filter((plan) =>
+      cutoff === null ||
+      (plan.createdDate >= cutoff && plan.createdDate <= today),
     );
-  }, [plans, selectedPatient]);
+  }, [plans, selectedPatient, dateRange]);
+  const totalPlanPages = Math.max(1, Math.ceil(visiblePlans.length / PLAN_PAGE_SIZE));
+  const currentPlanPage = Math.min(planPage, totalPlanPages);
+  const paginatedPlans = visiblePlans.slice(
+    (currentPlanPage - 1) * PLAN_PAGE_SIZE,
+    currentPlanPage * PLAN_PAGE_SIZE,
+  );
+  const firstVisiblePlan = visiblePlans.length === 0
+    ? 0
+    : (currentPlanPage - 1) * PLAN_PAGE_SIZE + 1;
+  const lastVisiblePlan = Math.min(currentPlanPage * PLAN_PAGE_SIZE, visiblePlans.length);
+
+  const exportTreatmentPlans = () => {
+    const today = todayISO();
+    const rows = visiblePlans.map((plan) => {
+      const items = (plan.items as PlanItem[]) || [];
+      const procedures = items.map((item) =>
+        `${item.procedure}${item.tooth ? ` (tooth ${item.tooth})` : ""} × ${item.quantity}`,
+      ).join("; ");
+      return [
+        plan.planNo,
+        plan.patientName,
+        plan.doctorName ?? "",
+        plan.createdDate,
+        plan.status,
+        procedures,
+        plan.totalAmount,
+        plan.paidAmount,
+        String(Number(plan.totalAmount) - Number(plan.paidAmount)),
+      ];
+    });
+
+    downloadCsv(
+      `Northline-Treatment-Plans-${dateRange}-${today}.csv`,
+      ["Plan #", "Patient", "Doctor", "Created date", "Status", "Procedures", "Total (EGP)", "Paid (EGP)", "Balance (EGP)"],
+      rows,
+    );
+  };
 
   // Toggle procedure item status in DB
   const handleToggleItemStatus = async (planId: string, itemIdx: number) => {
@@ -111,6 +242,53 @@ export function TreatmentPlansClient({
     }
   };
 
+  const handleDeletePlan = async (plan: TreatmentPlan) => {
+    if (!window.confirm(`Permanently delete treatment plan ${plan.planNo} for ${plan.patientName}? This cannot be undone.`)) {
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await deleteTreatmentPlan(plan.id);
+      if (!result.ok) {
+        alert(result.error ?? "Failed to delete the treatment plan.");
+        return;
+      }
+      setPlans((prev) => prev.filter((item) => item.id !== plan.id));
+      setOpenActionsPlanId(null);
+      setExpandedPlanIds((prev) => {
+        const next = { ...prev };
+        delete next[plan.id];
+        return next;
+      });
+    } catch (error) {
+      alert("Failed to delete the treatment plan: " + (error instanceof Error ? error.message : String(error)));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteStage = async (plan: TreatmentPlan, itemIdx: number, item: PlanItem) => {
+    if (!window.confirm(`Delete the "${item.procedure}" stage from plan ${plan.planNo}? This cannot be undone.`)) {
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await deleteTreatmentPlanStage(plan.id, itemIdx);
+      const updatedPlan = result.data;
+      if (!result.ok || !updatedPlan) {
+        alert(result.error ?? "Failed to delete the treatment stage.");
+        return;
+      }
+      setPlans((prev) => prev.map((current) => current.id === plan.id ? updatedPlan : current));
+    } catch (error) {
+      alert("Failed to delete the treatment stage: " + (error instanceof Error ? error.message : String(error)));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   // Create new plan in DB
   const handleCreatePlan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,11 +302,23 @@ export function TreatmentPlansClient({
     fd.append("notes", newNotes);
 
     try {
-      const res = await createTreatmentPlan(fd);
+      const res = stagePlan
+        ? editingStageIndex !== null
+          ? await updateTreatmentPlanStage(stagePlan.id, editingStageIndex, fd)
+          : await addTreatmentPlanStage(stagePlan.id, fd)
+        : await createTreatmentPlan(fd);
       if (res.ok && res.data) {
-        setPlans([res.data as TreatmentPlan, ...plans]);
-        setIsNewPlanModalOpen(false);
+        const updatedPlan = res.data as TreatmentPlan;
+        if (stagePlan) {
+          setPlans((prev) => prev.map((plan) => plan.id === updatedPlan.id ? updatedPlan : plan));
+          setExpandedPlanIds((prev) => ({ ...prev, [updatedPlan.id]: true }));
+        } else {
+          setPlans((prev) => [updatedPlan, ...prev]);
+        }
+        closePlanModal();
         setNewNotes("");
+      } else {
+        alert(res.error ?? "Failed to save the treatment plan.");
       }
     } catch (err) {
       alert("Failed to create plan: " + (err instanceof Error ? err.message : String(err)));
@@ -148,7 +338,7 @@ export function TreatmentPlansClient({
           <p className="page-header-sub">Multi-phase dental restorations, staged appointments, and patient financial consent</p>
         </div>
         <div className="header-actions">
-          <button type="button" className="button button-primary" onClick={() => setIsNewPlanModalOpen(true)}>
+          <button type="button" className="button button-primary" onClick={openNewPlan}>
             <span>New plan</span> <ArrowUpRight />
           </button>
         </div>
@@ -167,6 +357,7 @@ export function TreatmentPlansClient({
               onClick={() => {
                 setSelectedPatient(null);
                 setPatientSearch("");
+                setPlanPage(1);
               }}
             >
               View all plans
@@ -184,6 +375,7 @@ export function TreatmentPlansClient({
             onChange={(event) => {
               setPatientSearch(event.target.value);
               setSelectedPatient(null);
+              setPlanPage(1);
             }}
             placeholder="Name, patient number, or phone"
             autoComplete="off"
@@ -222,6 +414,7 @@ export function TreatmentPlansClient({
                         setSelectedPatient(patient);
                         setPatientSearch(patient.name);
                         setNewPatientId(patient.id);
+                        setPlanPage(1);
                       }}
                     >
                       <span className="patient-avatar-mini" aria-hidden="true">
@@ -241,20 +434,48 @@ export function TreatmentPlansClient({
           </>
         ) : null}
       </section>
+      <div className="history-export-toolbar treatment-plan-export-toolbar">
+        <p className="history-export-count">
+          Showing {firstVisiblePlan}–{lastVisiblePlan} of {visiblePlans.length} treatment plans (maximum {PLAN_PAGE_SIZE} per page).
+        </p>
+        <div className="history-export-controls">
+          <label className="history-export-label" htmlFor="treatment-plan-date-range">
+            <span>Plan dates</span>
+            <select
+              id="treatment-plan-date-range"
+              className="history-export-select"
+              value={dateRange}
+              onChange={(event) => {
+                setDateRange(event.target.value as PlanDateRange);
+                setPlanPage(1);
+              }}
+            >
+              <option value="last-week">Last week (7 days)</option>
+              <option value="last-month">Last month (30 days)</option>
+              <option value="all-time">All time</option>
+            </select>
+          </label>
+          <button type="button" className="button button-secondary" onClick={exportTreatmentPlans}>
+            Download for Excel
+          </button>
+        </div>
+      </div>
       <div>
         {visiblePlans.length === 0 ? (
           <div className="treatment-plan-empty" aria-live="polite">
             <p>
-              {selectedPatient
-                ? `No treatment plans are saved for ${selectedPatient.name} yet.`
-                : "No treatment plans are saved yet."}
+              {dateRange !== "all-time"
+                ? "No treatment plans match this date range."
+                : selectedPatient
+                  ? `No treatment plans are saved for ${selectedPatient.name} yet.`
+                  : "No treatment plans are saved yet."}
             </p>
             <button
               type="button"
               className="button button-primary"
               onClick={() => {
                 if (selectedPatient) setNewPatientId(selectedPatient.id);
-                setIsNewPlanModalOpen(true);
+                openNewPlan();
               }}
             >
               {selectedPatient ? `Create a plan for ${selectedPatient.name}` : "Create the first plan"}
@@ -262,18 +483,20 @@ export function TreatmentPlansClient({
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-            {visiblePlans.map((plan) => {
+            {paginatedPlans.map((plan) => {
               const totalNum = parseFloat(plan.totalAmount) || 0;
               const paidNum = parseFloat(plan.paidAmount) || 0;
               const pct = totalNum > 0 ? Math.round((paidNum / totalNum) * 100) : 0;
               const items = (plan.items as PlanItem[]) || [];
               const isExpanded = !!expandedPlanIds[plan.id];
+              const hasOpenActions =
+                openActionsPlanId === plan.id ||
+                openStageActionsKey?.startsWith(`${plan.id}:`) === true;
 
               return (
                 <div
                   key={plan.id}
-                  className={`card treatment-plan-card ${isExpanded ? "treatment-plan-card-active" : ""}`}
-                  style={{ padding: "1.5rem 1.75rem" }}
+                  className={`card treatment-plan-card ${isExpanded ? "treatment-plan-card-active" : ""} ${hasOpenActions ? "has-open-actions" : ""}`}
                 >
                   <div
                     className="treatment-plan-summary"
@@ -313,68 +536,166 @@ export function TreatmentPlansClient({
                       </div>
                     </div>
 
-                    <div className="treatment-plan-actions" style={{ display: "flex", gap: "0.65rem", alignItems: "center", flexWrap: "wrap" }}>
-                      <button
-                        type="button"
-                        className={"button button-primary"}
-                        style={{ fontSize: "0.8rem", padding: "0.45rem 0.9rem", minHeight: "38px" }}
-                        onClick={() => toggleExpandPlan(plan.id)}
-                        aria-expanded={isExpanded}
+                    <div className="treatment-plan-actions">
+                      <details
+                        className="treatment-plan-menu"
+                        open={openActionsPlanId === plan.id}
+                        onToggle={(event) => {
+                          if ((event.currentTarget as HTMLDetailsElement).open) {
+                            setOpenActionsPlanId(plan.id);
+                            setOpenStageActionsKey(null);
+                          } else if (openActionsPlanId === plan.id) {
+                            setOpenActionsPlanId(null);
+                          }
+                        }}
                       >
-                        {isExpanded ? "Hide procedures" : `View procedures (${items.length})`}
-                      </button>
-                      {paidNum < totalNum && (
-                        <button
-                          type="button"
-                          className="button button-secondary"
-                          style={{ fontSize: "0.8rem", padding: "0.45rem 0.9rem", minHeight: "38px" }}
-                          onClick={() => {
-                            setPaymentPlan(plan);
-                            setPaymentAmount(String(totalNum - paidNum));
-                          }}
-                        >
-                          Record payment
-                        </button>
-                      )}
+                        <summary aria-label={`More actions for plan ${plan.planNo}`} title="More actions">
+                          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <circle cx="5" cy="12" r="1.8" />
+                            <circle cx="12" cy="12" r="1.8" />
+                            <circle cx="19" cy="12" r="1.8" />
+                          </svg>
+                        </summary>
+                        <div className="treatment-plan-menu-items">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              toggleExpandPlan(plan.id);
+                              setOpenActionsPlanId(null);
+                            }}
+                          >
+                            {isExpanded ? "Hide procedures" : `View procedures (${items.length})`}
+                          </button>
+                          {paidNum < totalNum && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPaymentPlan(plan);
+                                setPaymentAmount(String(totalNum - paidNum));
+                                setOpenActionsPlanId(null);
+                              }}
+                            >
+                              Record payment
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              openAddStage(plan);
+                              setOpenActionsPlanId(null);
+                            }}
+                          >
+                            Add stage
+                          </button>
+                          <button
+                            type="button"
+                            className="treatment-plan-menu-delete"
+                            disabled={submitting}
+                            onClick={() => void handleDeletePlan(plan)}
+                          >
+                            Delete plan
+                          </button>
+                        </div>
+                      </details>
                     </div>
                   </div>
 
                   {isExpanded && (
-                    <div className="treatment-details-panel" style={{ marginTop: "1.25rem", padding: "1.25rem 1.5rem" }}>
+                    <div className="treatment-details-panel">
                       <div className="treatment-details-label">Staged Procedures</div>
-                      <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+                      <div className="treatment-stage-list">
                         {items.map((item, idx) => (
                           <div
                             key={idx}
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "space-between",
-                              gap: "0.75rem",
-                              flexWrap: "wrap",
-                              padding: "0.5rem 0.75rem",
-                              borderRadius: "8px",
-                              background: "#f8fafc",
-                              border: "1px solid #e2e8f0",
-                            }}
+                            className="treatment-stage"
                           >
-                            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", minWidth: 0, flex: "1 1 200px" }}>
-                              {item.tooth ? <span className="tooth-badge">{item.tooth}</span> : <span style={{ color: "var(--clinic-muted)", fontSize: "0.8rem", width: "26px", textAlign: "center" }}>—</span>}
-                              <span style={{ fontWeight: 600, fontSize: "0.9rem", color: "var(--clinic-ink)" }}>{item.procedure}</span>
+                            <div className="treatment-stage-details">
+                              {item.tooth ? <span className="tooth-badge">{item.tooth}</span> : <span className="treatment-stage-no-tooth">—</span>}
+                              <span className="treatment-stage-copy">
+                                <span className="treatment-stage-name">{item.procedure}</span>
+                                {item.notes && <span className="treatment-stage-notes">{item.notes}</span>}
+                              </span>
                             </div>
-                            <div style={{ display: "flex", alignItems: "center", gap: "0.85rem", flexShrink: 0 }}>
-                              <span style={{ fontSize: "0.82rem", color: "var(--clinic-muted)", fontFamily: "var(--font-geist-mono)", fontVariantNumeric: "tabular-nums" }}>
+                            <div className="treatment-stage-controls">
+                              <span className="treatment-stage-amount">
                                 {item.quantity} × EGP {formatCurrency(item.unitPrice)}
                               </span>
                               <button
                                 type="button"
-                                className={`badge badge-${item.status}`}
+                                className={`badge badge-${item.status} treatment-stage-status`}
                                 style={{ cursor: "pointer", border: "1px solid" }}
                                 onClick={() => handleToggleItemStatus(plan.id, idx)}
                                 title="Click to advance status"
                               >
                                 {item.status} ↺
                               </button>
+                              <div className="treatment-stage-actions treatment-stage-actions-desktop">
+                                <button
+                                  type="button"
+                                  className="treatment-stage-action"
+                                  disabled={submitting}
+                                  onClick={() => openEditStage(plan, idx, item)}
+                                  aria-label={`Edit ${item.procedure} stage`}
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  className="treatment-stage-action treatment-stage-action-delete"
+                                  disabled={submitting}
+                                  onClick={() => void handleDeleteStage(plan, idx, item)}
+                                  aria-label={`Delete ${item.procedure} stage`}
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                              <details
+                                className="treatment-stage-menu"
+                                open={openStageActionsKey === `${plan.id}:${idx}`}
+                                onToggle={(event) => {
+                                  const stageKey = `${plan.id}:${idx}`;
+                                  if ((event.currentTarget as HTMLDetailsElement).open) {
+                                    setOpenActionsPlanId(null);
+                                    setOpenStageActionsKey(stageKey);
+                                  } else if (openStageActionsKey === stageKey) {
+                                    setOpenStageActionsKey(null);
+                                  }
+                                }}
+                              >
+                                <summary
+                                  aria-label={`More actions for ${item.procedure} stage`}
+                                  title="More actions"
+                                >
+                                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <circle cx="5" cy="12" r="1.8" />
+                                    <circle cx="12" cy="12" r="1.8" />
+                                    <circle cx="19" cy="12" r="1.8" />
+                                  </svg>
+                                </summary>
+                                <div className="treatment-stage-menu-items">
+                                  <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={() => {
+                                      setOpenStageActionsKey(null);
+                                      openEditStage(plan, idx, item);
+                                    }}
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="treatment-stage-menu-delete"
+                                    disabled={submitting}
+                                    onClick={() => {
+                                      setOpenStageActionsKey(null);
+                                      void handleDeleteStage(plan, idx, item);
+                                    }}
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              </details>
                             </div>
                           </div>
                         ))}
@@ -383,6 +704,27 @@ export function TreatmentPlansClient({
                         <div className="treatment-details-notes">
                           <strong>Clinical Notes:</strong> {plan.notes}
                         </div>
+                      )}
+                      {visiblePlans.length > PLAN_PAGE_SIZE && (
+                        <nav className="treatment-plan-pagination" aria-label="Treatment plan pages">
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            disabled={currentPlanPage === 1}
+                            onClick={() => setPlanPage((page) => Math.max(1, page - 1))}
+                          >
+                            Previous
+                          </button>
+                          <span aria-live="polite">Page {currentPlanPage} of {totalPlanPages}</span>
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            disabled={currentPlanPage === totalPlanPages}
+                            onClick={() => setPlanPage((page) => Math.min(totalPlanPages, page + 1))}
+                          >
+                            Next
+                          </button>
+                        </nav>
                       )}
                     </div>
                   )}
@@ -395,18 +737,18 @@ export function TreatmentPlansClient({
 
       {/* New Plan Modal */}
       {isNewPlanModalOpen && (
-        <div className="modal-backdrop" onClick={() => setIsNewPlanModalOpen(false)}>
+        <div className="modal-backdrop" onClick={closePlanModal}>
           <div className="modal-card modal-card-lg" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header-strip">
               <div className="modal-header-titles">
-                <span className="modal-category-badge">Comprehensive Clinical Plan</span>
-                <h2>New Treatment Plan</h2>
-                <p>Formulate staged procedures, teeth mapping, and financial agreement</p>
+                <span className="modal-category-badge">{stagePlan ? editingStageIndex !== null ? "Edit Treatment Stage" : "Additional Treatment Stage" : "Comprehensive Clinical Plan"}</span>
+                <h2>{stagePlan ? editingStageIndex !== null ? `Edit stage in ${stagePlan.planNo}` : `Add stage to ${stagePlan.planNo}` : "New Treatment Plan"}</h2>
+                <p>{stagePlan ? editingStageIndex !== null ? `Update this procedure in ${stagePlan.patientName}’s plan.` : `Add a procedure under ${stagePlan.patientName}’s existing plan.` : "Formulate staged procedures, teeth mapping, and financial agreement"}</p>
               </div>
               <button
                 type="button"
                 className="modal-close-btn"
-                onClick={() => setIsNewPlanModalOpen(false)}
+                onClick={closePlanModal}
                 aria-label="Close dialog"
               >
                 ✕
@@ -414,7 +756,7 @@ export function TreatmentPlansClient({
             </div>
             <form onSubmit={handleCreatePlan} style={{ display: "contents" }}>
               <div className="modal-body">
-                <div className="modal-grid-2">
+                {!stagePlan && <div className="modal-grid-2">
                   <div className="modal-field">
                     <label>
                       Patient
@@ -443,17 +785,18 @@ export function TreatmentPlansClient({
                       className="modal-select"
                       required
                     >
+                      {!doctors.length && <option value="" disabled>No active dentists available</option>}
                       {doctors.map((d) => (
                         <option key={d.id} value={d.id}>{d.name}</option>
                       ))}
                     </select>
                   </div>
-                </div>
+                </div>}
 
                 <div className="modal-grid-2">
                   <div className="modal-field">
                     <label>
-                      Primary Procedure
+                      {stagePlan ? "Stage procedure" : "Primary Procedure"}
                       <span className="modal-field-hint">e.g. Root Canal, Crown</span>
                     </label>
                     <input
@@ -483,23 +826,25 @@ export function TreatmentPlansClient({
 
                 <div className="modal-field">
                   <label>
-                    Estimated Procedure Fee (EGP)
-                    <span className="modal-field-hint">Total gross before discounts</span>
+                    {stagePlan ? "Stage fee (EGP)" : "Estimated Procedure Fee (EGP)"}
+                    <span className="modal-field-hint">{stagePlan ? "Added to the existing plan total" : "Total gross before discounts"}</span>
                   </label>
                   <input
                     type="number"
                     required
+                    min="0"
+                    step="0.01"
                     value={newUnitPrice}
                     onChange={(e) => setNewUnitPrice(e.target.value)}
                     className="modal-input"
-                    placeholder="e.g. 4500"
+                    placeholder={stagePlan ? "e.g. 1200" : "e.g. 4500"}
                   />
                 </div>
 
                 <div className="modal-field">
                   <label>
-                    Clinical &amp; Financial Notes
-                    <span className="modal-field-hint">Milestones, consent, scheduling</span>
+                    {stagePlan ? "Stage notes" : "Clinical & Financial Notes"}
+                    <span className="modal-field-hint">{stagePlan ? "Optional details for this stage" : "Milestones, consent, scheduling"}</span>
                   </label>
                   <textarea
                     value={newNotes}
@@ -512,11 +857,11 @@ export function TreatmentPlansClient({
               </div>
 
               <div className="modal-footer">
-                <button type="button" className="button button-secondary" onClick={() => setIsNewPlanModalOpen(false)}>
+                <button type="button" className="button button-secondary" onClick={closePlanModal}>
                   Cancel
                 </button>
                 <button type="submit" disabled={submitting} className="button button-primary">
-                  {submitting ? "Saving to database..." : "Create Plan"}
+                  {submitting ? "Saving to database..." : editingStageIndex !== null ? "Save Stage" : stagePlan ? "Add Stage" : "Create Plan"}
                 </button>
               </div>
             </form>

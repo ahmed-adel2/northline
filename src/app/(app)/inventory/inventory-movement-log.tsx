@@ -180,7 +180,7 @@ export function InventoryMovementLog({
         </p>
         <div className="history-export-controls">
           <label className="history-export-label" htmlFor="inventory-history-range">
-            Export history
+            <span className="ml-2">Export history</span>
             <select
               id="inventory-history-range"
               className="history-export-select"

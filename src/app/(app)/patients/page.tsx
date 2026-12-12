@@ -6,7 +6,7 @@ import { fmtDate, patientCode } from "@/lib/format";
 
 export const metadata = { title: "Patients Directory — Northline Dental Clinic" };
 
-const PAGE = 25;
+const PAGE = 10;
 const FILTERS = ["all", "active", "overdue", "inactive"] as const;
 
 const FILTER_LABELS: Record<string, string> = {
@@ -223,13 +223,23 @@ export default async function Patients({
       ) : (
         <div className="card mt-5">
           <div className="card-header">
-            <h2>
-              Patient Records ({rows.length}
-              {totalPages > 1 && ` of ${n}`})
-            </h2>
-            <span className="card-subtitle">
-              Page {page} of {totalPages}
-            </span>
+            <div className="patient-records-heading">
+              <h2>
+                Patient Records ({rows.length}
+                {totalPages > 1 && ` of ${n}`})
+              </h2>
+              <span className="card-subtitle">
+                Page {page} of {totalPages}
+              </span>
+            </div>
+            <a
+              className="button button-secondary patient-export-button"
+              href={`/patients/export?${new URLSearchParams({ s, ...(q ? { q } : {}) }).toString()}`}
+              download
+              title={`Download all ${FILTER_LABELS[s].toLowerCase()} patient records as an Excel-compatible CSV`}
+            >
+              Download Excel
+            </a>
           </div>
           <div className="card-body">
             <ul className="m-list" style={{ gridTemplateColumns: "1fr" }}>

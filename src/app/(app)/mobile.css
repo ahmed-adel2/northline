@@ -282,12 +282,21 @@ a.m-row:active {
 /* --- Search bar --- */
 .m-search {
   display: flex;
+  width: 100%;
+  min-width: 0;
   gap: 0.6rem;
   align-items: center;
 }
 
+.m-search > div {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
 .m-search input {
-  flex: 1;
+  flex: 1 1 0%;
+  width: 100%;
+  min-width: 0;
   min-height: 2.9rem;
   padding: 0 0.9rem;
   font-size: 1rem;
@@ -545,13 +554,14 @@ a.m-row:active {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
+    gap: 15px;
   }
 
   .history-export-label,
   .history-export-select {
     min-width: 0;
     width: 100%;
-    margin: 5px 0 0 3px;
+    margin: 5px 0 0 5px;
   }
 
   .history-export-controls .button {
@@ -1058,6 +1068,75 @@ a.m-row:active {
     min-width: 0;
   }
 
+  .treatment-wrap .treatment-plan-card {
+    padding: 0.9rem;
+  }
+
+  .treatment-plan-card .treatment-details-panel {
+    padding: 0.75rem;
+  }
+
+  .treatment-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0.65rem;
+  }
+
+  .treatment-stage-details {
+    width: 100%;
+    flex: none;
+  }
+
+  .treatment-stage-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.4rem;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .treatment-stage-amount {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 0.76rem;
+    white-space: normal;
+  }
+
+  .treatment-stage-status {
+    justify-self: start;
+    white-space: nowrap;
+  }
+
+  .treatment-stage-actions-desktop {
+    display: none;
+  }
+
+  .treatment-stage-menu {
+    display: block;
+  }
+
+  .patient-records-heading {
+    min-width: 0;
+  }
+
+  .patient-export-button {
+    min-height: 44px;
+    padding-inline: 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  .patients-page-wrap .card-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .patients-page-wrap .patient-export-button {
+    width: 100%;
+    justify-content: center;
+  }
+
   .treatment-plan-card>.card-header {
     align-items: stretch;
     flex-direction: column;
@@ -1178,10 +1257,13 @@ a.m-row:active {
     inset: auto 0 0 0;
     max-height: 88dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     background: var(--clinic-surface);
     border-radius: var(--clinic-radius-lg, 1rem) var(--clinic-radius-lg, 1rem) 0 0;
     padding: 0.5rem 1rem calc(1rem + env(safe-area-inset-bottom));
     box-shadow: 0 -8px 32px rgba(19, 42, 44, 0.16);
+    transition: transform 200ms ease;
     animation: sheetSlideUp 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
@@ -1197,15 +1279,34 @@ a.m-row:active {
     }
   }
 
-  /* Sheet drag handle */
-  .m-sheet-panel::before {
-    content: '';
+  .m-sheet-panel.is-dragging {
+    animation: none;
+    transition: none;
+  }
+
+  .m-sheet-drag-handle {
+    display: flex;
+    width: 100%;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .m-sheet-drag-handle:active {
+    cursor: grabbing;
+  }
+
+  .m-sheet-drag-handle span {
     display: block;
     width: 2.5rem;
     height: 0.25rem;
     border-radius: 999px;
     background: var(--clinic-hairline);
-    margin: 0.6rem auto 0.75rem;
   }
 
   .m-sheet-head {
@@ -1294,13 +1395,14 @@ a.m-row:active {
     align-items: flex-start;
     justify-content: center;
     padding: calc(4.5rem + env(safe-area-inset-top)) 0.75rem calc(1rem + env(safe-area-inset-bottom));
-    overflow-y: auto;
+    overflow: hidden;
     overscroll-behavior: contain;
   }
 
   .modal-card {
     width: 100%;
     max-height: calc(100dvh - 5.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: 0;
     margin: 0;
   }
 
@@ -1309,10 +1411,152 @@ a.m-row:active {
     flex-shrink: 0;
   }
 
-  .modal-body {
+  form.modal-body {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+    touch-action: auto;
+  }
+
+  .expenses-wrap > .card,
+  .inventory-movement-card {
+    height: auto;
+    overflow: visible;
+  }
+
+  .modal-card .modal-body {
+    flex: 0 1 auto;
     min-height: 0;
+    overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  .modal-card .table-wrap.reference-history-list:has(> .reference-history-table) {
+    width: 100%;
+    min-width: 0;
+    max-height: 100%;
+    overflow: auto;
+  }
+
+  .modal-card .data-table.reference-history-table {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .modal-card .data-table.reference-history-table thead {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .modal-card .data-table.reference-history-table tbody {
+    display: grid !important;
+    gap: 0.65rem;
+    padding: 0.75rem;
+  }
+
+  .modal-card .data-table.reference-history-table tbody tr {
+    display: block !important;
+    overflow: hidden;
+    border: 1px solid var(--clinic-hairline);
+    border-radius: var(--radius-sm);
+    background: var(--clinic-surface);
+  }
+
+  .modal-card .data-table.reference-history-table tbody td {
+    display: grid !important;
+    grid-template-columns: minmax(7rem, 0.8fr) minmax(0, 1.2fr);
+    align-items: start;
+    gap: 0.65rem;
+    padding: 0.7rem 0.75rem;
+    border-bottom: 1px solid var(--clinic-hairline-soft);
+    text-align: start !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+
+  .modal-card .data-table.reference-history-table tbody td::before {
+    position: static;
+    width: auto;
+    padding: 0;
+    color: var(--clinic-muted);
+    font-size: 0.68rem;
+    font-weight: 650;
+    letter-spacing: 0.035em;
+    text-transform: uppercase;
+    transform: none;
+  }
+
+  .modal-card .data-table.reference-history-table tbody td:last-child {
+    border-bottom: 0;
+  }
+
+  .modal-card .data-table.reference-history-table tbody td.numeric {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .invoice-table-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .invoice-table-count {
+    margin-bottom: 0;
+  }
+
+  .invoice-table-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0.65rem;
+  }
+
+  .invoice-date-range-label {
+    min-width: 0;
+  }
+
+  .invoice-date-range-select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .invoice-table-controls .button {
+    min-height: 44px;
+    padding-inline: 0.75rem;
+  }
+
+  .invoice-pagination {
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .invoice-pagination .button {
+    min-width: 5.5rem;
+    min-height: 44px;
+  }
+
+  .treatment-plan-export-toolbar .history-export-count {
+    margin: 0;
+  }
+
+  .treatment-plan-pagination {
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .treatment-plan-pagination .button {
+    min-width: 5.5rem;
+    min-height: 44px;
   }
 
   .modal-close-btn {
@@ -1712,8 +1956,13 @@ a.m-row:active {
     content: none;
   }
 
-  .inventory-table-wrap .inventory-data-table td:last-child .button {
-    min-height: 44px !important;
+  .inventory-actions-trigger {
+    width: 44px;
+    height: 44px;
+  }
+
+  .inventory-actions-menu-items {
+    min-width: min(12rem, calc(100vw - 1rem));
   }
 }
 

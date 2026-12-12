@@ -6,9 +6,19 @@ import { getDb, tasks } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
 import { FormState, isDate, opt, str } from "@/lib/form";
+import { syncOperationalTasks } from "@/lib/operational-task-sync";
 
 const TYPES = ["Call", "Invoice", "Inventory", "Clinical", "Admin", "Finance", "Lab"] as const;
 const PRIOS = ["high", "medium", "low"] as const;
+
+export async function syncOperationalTasksAction() {
+  await requirePerm("tasks:write");
+  const changed = await syncOperationalTasks();
+  if (changed) {
+    revalidatePath("/tasks");
+    revalidatePath("/dashboard");
+  }
+}
 
 export async function createTask(_: FormState, f: FormData): Promise<FormState> {
   const s = await requirePerm("tasks:write");
@@ -42,8 +52,23 @@ export async function setTaskStatus(id: string, status: "open" | "in-progress" |
 
 export async function deleteTask(id: string) {
   const s = await requirePerm("tasks:write");
-  await getDb().delete(tasks).where(eq(tasks.id, id));
-  await logAudit(s, { action: "delete", entity: "task", entityId: id });
+  const result = await getDb().transaction(async (tx) => {
+    const [task] = await tx.select().from(tasks)
+      .where(eq(tasks.id, id)).for("update").limit(1);
+    if (!task) return null;
+    if (task.sourceKey) {
+      const [dismissed] = await tx.update(tasks).set({
+        status: "done",
+        updatedAt: new Date(),
+      }).where(eq(tasks.id, id)).returning();
+      return { action: "dismiss", task: dismissed };
+    }
+    const [deleted] = await tx.delete(tasks)
+      .where(eq(tasks.id, id)).returning();
+    return { action: "delete", task: deleted };
+  });
+  if (!result) return;
+  await logAudit(s, { action: result.action, entity: "task", entityId: id });
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
 }

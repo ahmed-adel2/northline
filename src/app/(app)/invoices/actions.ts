@@ -195,6 +195,27 @@ export async function updateInvoice(invoiceId: string, formData: FormData) {
   return { ok: true, data: updated };
 }
 
+export async function deleteInvoice(invoiceId: string) {
+  const session = await requirePerm("invoices:write");
+  if (!UUID.test(invoiceId)) return { ok: false, error: "Select a valid invoice." };
+
+  const [deleted] = await getDb().delete(invoices)
+    .where(eq(invoices.id, invoiceId))
+    .returning();
+  if (!deleted) return { ok: false, error: "Invoice not found. Refresh and try again." };
+
+  await logAudit(session, {
+    action: "delete",
+    entity: "invoice",
+    entityId: deleted.id,
+    before: deleted,
+  });
+  revalidatePath("/invoices");
+  revalidatePath("/analytics");
+  revalidatePath("/staff");
+  return { ok: true, data: { id: deleted.id } };
+}
+
 export async function logReportExport(reportType: string, filterSummary?: string) {
   const s = await requirePerm("reports:export");
   await logAudit(s, {

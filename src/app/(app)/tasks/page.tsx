@@ -5,7 +5,12 @@ import { getDb, patients, staffMembers, tasks } from "@/db";
 import { TaskForm } from "@/components/internal/task-form";
 import { ConfirmButton } from "@/components/internal/confirm-button";
 import { fmtDate, todayISO } from "@/lib/format";
-import { createTask, deleteTask, setTaskStatus } from "./actions";
+import {
+  createTask,
+  deleteTask,
+  setTaskStatus,
+  syncOperationalTasksAction,
+} from "./actions";
 
 export const metadata = { title: "Tasks & Follow-ups — Northline Dental Clinic" };
 
@@ -67,6 +72,11 @@ export default async function Tasks({
             Patient recalls, lab follow-ups, stock replenishment, and billing duties
           </p>
         </div>
+        <form action={syncOperationalTasksAction}>
+          <button className="button button-secondary">
+            Check automatic follow-ups
+          </button>
+        </form>
       </div>
 
       {/* ── Create Task ───────────────────────────────────── */}
@@ -210,6 +220,12 @@ export default async function Tasks({
                       <span>{patient}</span>
                     </>
                   )}
+                  {t.sourceKey && (
+                    <>
+                      <span className="meta-sep">·</span>
+                      <span>Automatic follow-up</span>
+                    </>
+                  )}
                 </div>
 
                 {t.description && (
@@ -246,9 +262,11 @@ export default async function Tasks({
                   <form action={deleteTask.bind(null, t.id)}>
                     <ConfirmButton
                       className="button button-secondary m-danger"
-                      message="Delete this task? This cannot be undone."
+                      message={t.sourceKey
+                        ? "Dismiss this automatic follow-up? It will stay completed while the alert condition remains active."
+                        : "Delete this task? This cannot be undone."}
                     >
-                      Delete
+                      {t.sourceKey ? "Dismiss" : "Delete"}
                     </ConfirmButton>
                   </form>
                 </div>

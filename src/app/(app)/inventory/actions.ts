@@ -74,6 +74,127 @@ export async function addInventoryItem(formData: FormData) {
   return { ok: true, data: created };
 }
 
+export async function updateInventoryItem(formData: FormData) {
+  const session = await requirePerm("inventory:write");
+  const id = str(formData, "id");
+  const name = str(formData, "name");
+  const category = str(formData, "category");
+  const quantityChangeText = str(formData, "quantityChange");
+  const minQuantityText = str(formData, "minQuantity");
+  const unitCostText = str(formData, "unitCost");
+  const quantityChange = Number(quantityChangeText);
+  const minQuantity = Number(minQuantityText);
+  const unitCost = Number(unitCostText);
+  const supplier = opt(formData, "supplier");
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    return { ok: false, error: "Select a valid inventory item." };
+  }
+  if (!name || name.length > 120 || !category || category.length > 80) {
+    return { ok: false, error: "Enter an item name and category within the allowed lengths." };
+  }
+  if (!quantityChangeText || !Number.isInteger(quantityChange) || Math.abs(quantityChange) > 1000000) {
+    return { ok: false, error: "Stock change must be a whole number between -1,000,000 and 1,000,000." };
+  }
+  if (!minQuantityText || !Number.isInteger(minQuantity) || minQuantity < 0 || minQuantity > 1000000) {
+    return { ok: false, error: "Minimum quantity must be a whole number between zero and 1,000,000." };
+  }
+  if (!unitCostText || !Number.isFinite(unitCost) || unitCost < 0 || unitCost > 1000000000) {
+    return { ok: false, error: "Enter a valid unit cost of zero or more." };
+  }
+  if (supplier && supplier.length > 120) {
+    return { ok: false, error: "Supplier must be 120 characters or fewer." };
+  }
+
+  const result = await getDb().transaction(async (tx) => {
+    const [item] = await tx.select().from(inventoryItems)
+      .where(eq(inventoryItems.id, id)).for("update").limit(1);
+    if (!item) return { error: "Inventory item not found. Refresh and try again." };
+
+    const nextQuantity = item.quantity + quantityChange;
+    if (nextQuantity < 0) {
+      return { error: "This adjustment would make stock negative. Enter a smaller decrease." };
+    }
+    if (nextQuantity > 1000000) {
+      return { error: "Stock quantity cannot exceed 1,000,000." };
+    }
+
+    if (quantityChange !== 0) {
+      await tx.insert(inventoryMovements).values({
+        itemId: item.id,
+        movementType: "adjustment",
+        quantityDelta: quantityChange,
+        unitCost: unitCost.toFixed(2),
+        notes: "Stock adjusted while editing inventory item",
+        actorId: session.staffId,
+      });
+    }
+
+    const status = nextQuantity === 0
+      ? "out-of-stock"
+      : nextQuantity <= minQuantity
+        ? "low"
+        : "in-stock";
+    const [updated] = await tx.update(inventoryItems).set({
+      name,
+      category,
+      quantity: nextQuantity,
+      minQuantity,
+      unitCost: unitCost.toFixed(2),
+      supplier,
+      status,
+      updatedAt: new Date(),
+    }).where(eq(inventoryItems.id, item.id)).returning();
+
+    return { before: item, updated, quantityChange };
+  });
+  if ("error" in result) return { ok: false, error: result.error };
+
+  await logAudit(session, {
+    action: "update",
+    entity: "inventory_item",
+    entityId: result.updated.id,
+    before: result.before,
+    after: { item: result.updated, quantityChange: result.quantityChange },
+  });
+  revalidatePath("/inventory");
+  return { ok: true, data: result.updated };
+}
+
+export async function deleteInventoryItem(id: string) {
+  const session = await requirePerm("inventory:write");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    return { ok: false, error: "Select a valid inventory item." };
+  }
+
+  const result = await getDb().transaction(async (tx) => {
+    const [item] = await tx.select().from(inventoryItems)
+      .where(eq(inventoryItems.id, id)).for("update").limit(1);
+    if (!item) return { error: "Inventory item not found. Refresh and try again." };
+
+    const [movement] = await tx.select({ id: inventoryMovements.id }).from(inventoryMovements)
+      .where(eq(inventoryMovements.itemId, item.id)).limit(1);
+    if (movement) {
+      return { error: "This item has stock movement history and cannot be deleted without removing its audit trail." };
+    }
+
+    const [deleted] = await tx.delete(inventoryItems)
+      .where(eq(inventoryItems.id, item.id)).returning();
+    return { deleted };
+  });
+  if ("error" in result) return { ok: false, error: result.error };
+  if (!result.deleted) return { ok: false, error: "Inventory item could not be deleted." };
+
+  await logAudit(session, {
+    action: "delete",
+    entity: "inventory_item",
+    entityId: result.deleted.id,
+    before: result.deleted,
+  });
+  revalidatePath("/inventory");
+  return { ok: true, data: { id: result.deleted.id } };
+}
+
 export async function recordInventoryMovement(formData: FormData) {
   const session = await requirePerm("inventory:write");
   const itemId = str(formData, "itemId");
@@ -158,14 +279,3 @@ export async function recordInventoryMovement(formData: FormData) {
   return { ok: true, data: result.updated };
 }
 
-export async function restockInventoryItem(id: string, addedQuantity: number) {
-  if (!Number.isInteger(addedQuantity) || addedQuantity <= 0 || addedQuantity > 1000000) {
-    return { ok: false, error: "Enter a whole-number restock quantity greater than zero." };
-  }
-  const formData = new FormData();
-  formData.set("itemId", id);
-  formData.set("movementType", "received");
-  formData.set("quantity", String(addedQuantity));
-  formData.set("occurredDate", new Date().toISOString().slice(0, 10));
-  return recordInventoryMovement(formData);
-}

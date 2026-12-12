@@ -1,4 +1,4 @@
-import { desc, isNull, eq } from "drizzle-orm";
+import { and, desc, isNull, eq } from "drizzle-orm";
 import { requirePerm } from "@/lib/auth";
 import { getDb, treatmentPlans, patients, staffMembers } from "@/db";
 import { TreatmentPlansClient } from "./treatment-plans-client";
@@ -24,7 +24,7 @@ export default async function TreatmentPlansPage() {
     db
       .select({ id: staffMembers.id, name: staffMembers.fullName })
       .from(staffMembers)
-      .where(eq(staffMembers.active, true)),
+      .where(and(eq(staffMembers.active, true), eq(staffMembers.role, "dentist"))),
   ]);
 
   return (

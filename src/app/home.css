@@ -2044,6 +2044,14 @@ a {
     background: linear-gradient(270deg, rgba(93, 125, 108, 0.3), transparent);
   }
 
+  .public-locale-root[dir="rtl"] .price-table-wrap::before {
+    background: linear-gradient(270deg, rgba(93, 125, 108, 0.3), transparent);
+  }
+
+  .public-locale-root[dir="rtl"] .price-table-wrap::after {
+    background: linear-gradient(90deg, rgba(93, 125, 108, 0.3), transparent);
+  }
+
   .price-table-wrap[data-scroll-edge="start"]::before,
   .price-table-wrap[data-scroll-edge="end"]::after {
     opacity: 1;
@@ -4818,6 +4826,7 @@ body:has(.public-main),
   width: 100%;
   height: 100%;
   margin: 0;
+  direction: ltr;
   cursor: col-resize;
   opacity: 0;
   touch-action: pan-y;

@@ -137,7 +137,7 @@ export function ExpenseClient({ initialExpenses }: { initialExpenses: Expense[] 
           </p>
           <div className="history-export-controls">
             <label className="history-export-label" htmlFor="expense-history-range">
-              Export history
+              <span className="ml-2">Export history</span>
               <select
                 id="expense-history-range"
                 className="history-export-select"
