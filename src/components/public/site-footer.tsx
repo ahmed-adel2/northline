@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { googleMapsSearchUrl } from "@/lib/google-maps";
+import { usePublicLocale } from "@/components/public/public-locale-provider";
 import {
   ArrowUpRight as BaseArrowUpRight,
   BrandSymbol,
@@ -62,30 +65,45 @@ export function SiteFooter({
   phone?: string;
   email?: string;
 }) {
+  const { isAr } = usePublicLocale();
   const waNumber = phone.replace(/[^0-9]/g, "");
+  const localizedFooterLinks = [
+    { href: "/about", label: isAr ? "عن نورث لاين" : "About Northline" },
+    { href: "/team", label: isAr ? "الفريق الطبي" : "Medical Team" },
+    { href: "/services", label: isAr ? "الخدمات والرعاية" : "Services & Care" },
+    { href: "/pricelist", label: isAr ? "قائمة الأسعار الشفافة" : "Transparent Pricelist" },
+    { href: "/cases", label: isAr ? "الحالات السريرية" : "Clinical Cases" },
+    { href: "/testimonials", label: isAr ? "آراء المرضى" : "Patient Reviews" },
+  ];
   const socialLinks = [
     ...baseSocialLinks,
-    { href: `mailto:${email}`, label: "Email Us", ariaLabel: "Email our care team", icon: MailIcon },
-    { href: `https://wa.me/${waNumber}`, label: "WhatsApp", ariaLabel: `Chat with ${clinicName} on WhatsApp`, icon: WhatsAppIcon },
+    { href: `mailto:${email}`, label: isAr ? "راسلنا" : "Email Us", ariaLabel: isAr ? "راسل فريق الرعاية" : "Email our care team", icon: MailIcon },
+    { href: `https://wa.me/${waNumber}`, label: isAr ? "واتساب" : "WhatsApp", ariaLabel: isAr ? `تواصل مع ${clinicName} عبر واتساب` : `Chat with ${clinicName} on WhatsApp`, icon: WhatsAppIcon },
   ];
-  const visibleFooterLinks = footerLinks.filter((link) => showPricelist || link.href !== "/pricelist");
+  const visibleFooterLinks = localizedFooterLinks.filter((link) => showPricelist || link.href !== "/pricelist");
   return (
     <footer className="site-footer" role="contentinfo">
       {/* Bold Hero Action Bar / Quick Booking Banner */}
       <div className="footer-banner-cta">
         <div className="footer-banner-copy">
           <h2 className="footer-banner-title">
-            Exceptional dental care, crafted with <em>precision & empathy.</em>
+            {isAr ? (
+              <>رعاية أسنان استثنائية، صُممت <em>بدقة وتعاطف.</em></>
+            ) : (
+              <>Exceptional dental care, crafted with <em>precision & empathy.</em></>
+            )}
           </h2>
           <p className="footer-banner-desc">
-            Book your consultation today or explore our clinical approach designed around clear communication.
+            {isAr
+              ? "احجز استشارتك اليوم أو استكشف نهجنا السريري المصمم حول التواصل الواضح."
+              : "Book your consultation today or explore our clinical approach designed around clear communication."}
           </p>
         </div>
         <div className="footer-banner-actions">
           <Link href="/contact" className="button button-primary footer-cta-btn">
-            Request consultation <ArrowUpRight />
+            {isAr ? "اطلب استشارة" : "Request consultation"} <ArrowUpRight />
           </Link>
-          <a href={`tel:${phone}`} className="button footer-phone-btn">
+          <a href={`tel:${phone}`} className="button footer-phone-btn" dir="ltr">
             {phone}
           </a>
         </div>
@@ -94,28 +112,30 @@ export function SiteFooter({
       <div className="footer-grid">
         {/* Brand & Clinic Statement Column */}
         <div className="footer-brand-col">
-          <Link className="brand footer-brand" href="/" aria-label="Northline Dental Clinic Home">
+          <Link className="brand footer-brand" href="/" aria-label={isAr ? "الصفحة الرئيسية لعيادة نورث لاين للأسنان" : "Northline Dental Clinic Home"}>
             <span className="brand-symbol" aria-hidden="true"><BrandSymbol /></span>
             <span className="brand-type">
-              <strong>Northline</strong>
-              <span>Dental Clinic</span>
+              <strong>{isAr ? "نورث لاين" : "Northline"}</strong>
+              <span>{isAr ? "عيادة الأسنان" : "Dental Clinic"}</span>
             </span>
           </Link>
           <p className="footer-tagline">
-            Northline is a modern dental practice dedicated to evidence-based preventive, restorative, and aesthetic oral healthcare.
+            {isAr
+              ? "نورث لاين عيادة أسنان حديثة مكرسة للرعاية الوقائية والترميمية والتجميلية المبنية على الأدلة."
+              : "Northline is a modern dental practice dedicated to evidence-based preventive, restorative, and aesthetic oral healthcare."}
           </p>
         </div>
 
         {/* Navigation Column */}
         <div className="footer-col">
-          <h3 className="footer-col-title">Navigation</h3>
-          <nav className="footer-nav" aria-label="Footer navigation">
+          <h3 className="footer-col-title">{isAr ? "التنقل" : "Navigation"}</h3>
+          <nav className="footer-nav" aria-label={isAr ? "تصفح التذييل" : "Footer navigation"}>
             <ul className="footer-link-list">
               {visibleFooterLinks.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className="footer-link-item">
                     <span>{link.label}</span>
-                    <span className="footer-link-arrow" aria-hidden="true">→</span>
+                    <span className="footer-link-arrow" aria-hidden="true">{isAr ? "←" : "→"}</span>
                   </Link>
                 </li>
               ))}
@@ -125,10 +145,10 @@ export function SiteFooter({
 
         {/* Contact Details Column */}
         <div className="footer-col footer-contact">
-          <h3 className="footer-col-title">Clinic Details</h3>
+          <h3 className="footer-col-title">{isAr ? "تفاصيل العيادة" : "Clinic Details"}</h3>
           <address className="footer-address">
             <div className="footer-address-item">
-              <span className="address-label">Location</span>
+              <span className="address-label">{isAr ? "الموقع" : "Location"}</span>
               <p>
                 <a
                   href={googleMapsSearchUrl(address)}
@@ -141,9 +161,9 @@ export function SiteFooter({
               </p>
             </div>
             <div className="footer-address-item">
-              <span className="address-label">Direct Lines</span>
+              <span className="address-label">{isAr ? "أرقام التواصل المباشر" : "Direct Lines"}</span>
               <p>
-                <a href={`tel:${phone}`} className="footer-contact-link">{phone}</a>
+                <a href={`tel:${phone}`} className="footer-contact-link" dir="ltr">{phone}</a>
               </p>
               <p>
                 <a href={`mailto:${email}`} className="footer-contact-link">{email}</a>
@@ -154,9 +174,11 @@ export function SiteFooter({
 
         {/* Connect & Portal Column */}
         <div className="footer-col footer-social">
-          <h3 className="footer-col-title">Connect & Portal</h3>
+          <h3 className="footer-col-title">{isAr ? "تواصل معنا" : "Connect & Portal"}</h3>
           <p className="footer-col-desc">
-            Stay updated with oral wellness tips, clinical case updates, and community news.
+            {isAr
+              ? "ابقَ على اطلاع بنصائح صحة الفم وتحديثات الحالات السريرية وأخبار العيادة."
+              : "Stay updated with oral wellness tips, clinical case updates, and community news."}
           </p>
           <ul className="social-list" aria-label="Social media links">
             {socialLinks.map((social) => {
@@ -184,14 +206,18 @@ export function SiteFooter({
       <div className="footer-bottom">
         <div className="copyright-group">
           <p className="copyright">
-            © Northline Dental Clinic
+            {isAr ? "© عيادة نورث لاين للأسنان" : "© Northline Dental Clinic"}
           </p>
           <p className="copyright-sub">
-            All Rights Reserved. Designed &amp; Developed by <a href="https://rashads-web-dev.vercel.app" className="font-bold text-green-500 hover:text-blue-700" target="_blank" rel="noopener noreferrer">Rashad&apos;s Web Dev</a>.
+            {isAr ? (
+              <>جميع الحقوق محفوظة. تصميم وتطوير <a href="https://rashads-web-dev.vercel.app" className="font-bold text-green-500 hover:text-blue-700" target="_blank" rel="noopener noreferrer">Rashad&apos;s Web Dev</a>.</>
+            ) : (
+              <>All Rights Reserved. Designed &amp; Developed by <a href="https://rashads-web-dev.vercel.app" className="font-bold text-green-500 hover:text-blue-700" target="_blank" rel="noopener noreferrer">Rashad&apos;s Web Dev</a>.</>
+            )}
           </p>
         </div>
-        <a href="#page-top" className="back-top" aria-label="Back to the top of this page">
-          <span>Back to top</span>
+        <a href="#page-top" className="back-top" aria-label={isAr ? "العودة إلى أعلى الصفحة" : "Back to the top of this page"}>
+          <span>{isAr ? "العودة للأعلى" : "Back to top"}</span>
           <span className="back-top-circle" aria-hidden="true">
             <ArrowUp />
           </span>

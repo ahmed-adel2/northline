@@ -32,7 +32,8 @@
 
 .care-carousel-intro h2 {
   max-width: 12ch;
-  margin: 0 auto 0 0;
+  margin: 0;
+  margin-inline-end: auto;
   color: var(--clinic-ink);
   font-size: clamp(2rem, 4.4vw, 3.75rem);
   font-weight: 470;
@@ -58,6 +59,10 @@
   width: 300%;
   transform: translate3d(calc(var(--care-progress) * -66.666667%), 0, 0);
   will-change: transform;
+}
+
+[dir="rtl"] .care-carousel-track {
+  transform: translate3d(calc(var(--care-progress) * 66.666667%), 0, 0);
 }
 
 .care-carousel-slide {

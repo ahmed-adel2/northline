@@ -1,3 +1,7 @@
+"use client";
+
+import { usePublicLocale } from "@/components/public/public-locale-provider";
+
 export function WhatsAppChatButton({
   phone = "+201011604114",
   clinicName = "Northline Dental Clinic",
@@ -5,13 +9,14 @@ export function WhatsAppChatButton({
   phone?: string;
   clinicName?: string;
 }) {
+  const { isAr } = usePublicLocale();
   const waNumber = phone.replace(/[^0-9]/g, "");
   return (
     <a
-      href={`https://wa.me/${waNumber}?text=${encodeURIComponent(`Hello ${clinicName}`)}`}
+      href={`https://wa.me/${waNumber}?text=${encodeURIComponent(isAr ? `مرحباً ${clinicName}` : `Hello ${clinicName}`)}`}
       className="whatsapp-chat-button"
-      aria-label={`Chat with ${clinicName} on WhatsApp`}
-      title="Chat on WhatsApp"
+      aria-label={isAr ? `تواصل مع ${clinicName} عبر واتساب` : `Chat with ${clinicName} on WhatsApp`}
+      title={isAr ? "تواصل عبر واتساب" : "Chat on WhatsApp"}
       target="_blank"
       rel="noopener noreferrer"
     >

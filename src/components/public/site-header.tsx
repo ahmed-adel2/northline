@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Show, UserButton, useUser, useOrganizationList } from "@clerk/nextjs";
 import { ArrowUpRight, BrandSymbol } from "@/components/icons";
+import { usePublicLocale } from "@/components/public/public-locale-provider";
 
 export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelist: boolean; showPatientAccount: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
+  const { isAr, toggleLocale } = usePublicLocale();
   const { user } = useUser();
   const { userMemberships, isLoaded: orgListLoaded } = useOrganizationList({
     userMemberships: true,
@@ -22,7 +24,7 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
       (mem) => mem.role === "org:admin" || mem.role === "admin"
     )
   );
-  const showLoyaltyLink = showPatientAccount && orgListLoaded && !isAdmin;
+  const showAccountLink = showPatientAccount && orgListLoaded && !isAdmin;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -31,29 +33,42 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
   }, []);
 
   const navLinks = [
-    { href: "/", label: "Home" },
-    { href: "/about", label: "About" },
-    { href: "/team", label: "Team" },
-    { href: "/services", label: "Services" },
-    { href: "/cases", label: "Cases" },
-    { href: "/testimonials", label: "Testimonials" },
-    { href: "/contact", label: "Contact" },
-
+    { href: "/", label: isAr ? "الرئيسية" : "Home" },
+    { href: "/about", label: isAr ? "عن العيادة" : "About" },
+    { href: "/team", label: isAr ? "الفريق الطبي" : "Team" },
+    { href: "/services", label: isAr ? "الخدمات" : "Services" },
+    { href: "/cases", label: isAr ? "الحالات" : "Cases" },
+    { href: "/testimonials", label: isAr ? "آراء المرضى" : "Testimonials" },
+    { href: "/contact", label: isAr ? "تواصل معنا" : "Contact" },
   ];
-  if (showPricelist) navLinks.splice(4, 0, { href: "/pricelist", label: "Pricelist" });
+  if (showPricelist) navLinks.splice(4, 0, { href: "/pricelist", label: isAr ? "قائمة الأسعار" : "Pricelist" });
 
   return (
     <header className={`site-header ${scrolled ? "scrolled" : ""}`} role="banner">
       <Link className="brand" href="/">
         <span className="brand-symbol" aria-hidden="true"><BrandSymbol /></span>
         <span className="brand-type">
-          <strong>Northline</strong>
-          <span>Dental Clinic</span>
+          <strong>{isAr ? "نورث لاين" : "Northline"}</strong>
+          <span>{isAr ? "عيادة الأسنان" : "Dental Clinic"}</span>
         </span>
       </Link>
 
       <nav id="main-nav" className={`main-nav  ${mobileMenuOpen ? "open" : ""}`} aria-label="Main navigation">
         <ul className="nav-list">
+          <li className="nav-locale-item">
+            <button
+              type="button"
+              className={`locale-toggle-btn${isAr ? " is-ar" : ""}`}
+              onClick={toggleLocale}
+              aria-label={isAr ? "Switch to English" : "التبديل إلى العربية"}
+              title={isAr ? "Switch to English" : "التبديل إلى العربية"}
+            >
+              <span className="locale-toggle-track" aria-hidden="true">
+                <span className="locale-toggle-label locale-toggle-ar" lang="ar">عربي</span>
+                <span className="locale-toggle-label locale-toggle-en" lang="en">EN</span>
+              </span>
+            </button>
+          </li>
           {navLinks.map((link) => {
             const isActive = pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
             return (
@@ -70,17 +85,17 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
             );
           })}
         </ul>
-        {showLoyaltyLink && (
+        {showAccountLink && (
           <Show when="signed-in">
-          <ul className="loyalty-mobile-nav">
+          <ul className="patient-account-mobile-nav">
             <li>
               <Link
-                href="/loyalty-points"
+                href="/account"
                 className="button-secondary mt-[2px]"
-                aria-current={pathname === "/loyalty-points" ? "page" : undefined}
+                aria-current={pathname === "/account" ? "page" : undefined}
                 onClick={() => setMobileMenuOpen(false)}
               >
-                Loyalty Points
+                {isAr ? "الحساب" : "Account"}
               </Link>
             </li>
           </ul>
@@ -93,7 +108,7 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
           when="signed-in"
           fallback={
             <Link href="/sign-in" className="button button-header">
-              <span>Sign in</span>
+              <span>{isAr ? "تسجيل الدخول" : "Sign in"}</span>
               <ArrowUpRight />
             </Link>
           }
@@ -103,27 +118,27 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
             <Link
               href="/dashboard"
               className="button button-header button-staff-badge"
-              title="Open Staff Dashboard"
+              title={isAr ? "فتح لوحة تحكم الطاقم" : "Open Staff Dashboard"}
             >
-              <span>Dashboard</span>
+              <span>{isAr ? "لوحة التحكم" : "Dashboard"}</span>
               <ArrowUpRight />
             </Link>
           )}
-          {showLoyaltyLink && (
+          {showAccountLink && (
             <Link
-              href="/loyalty-points"
+              href="/account"
               className="button button-header button-staff-badge"
-              id="loyalty-points-button"
-              title="Open loyalty points"
+              id="patient-account-button"
+              title={isAr ? "فتح الحساب" : "Open Account"}
             >
-              <span>Loyalty Points</span>
+              <span>{isAr ? "الحساب" : "Account"}</span>
             </Link>
           )}
 
           {/* User profile & Clerk UserButton */}
           <div className="header-user-profile">
             <span className="header-user-name">
-              Hello, {user?.firstName || user?.username || "User"}
+              {isAr ? "مرحباً، " : "Hello, "}{user?.firstName || user?.username || (isAr ? "مستخدم" : "User")}
             </span>
             <UserButton />
           </div>

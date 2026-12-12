@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { usePublicLocale } from "@/components/public/public-locale-provider";
 import "./care-carousel.css";
 
 type CareService = { title: string; description: string };
@@ -26,6 +27,7 @@ function getReducedMotionPreference() {
 }
 
 export function CareCarousel({ services }: { services: CareService[] }) {
+  const { isAr } = usePublicLocale();
   const sectionRef = useRef<HTMLElement>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const reducedMotion = useSyncExternalStore(subscribeToReducedMotion, getReducedMotionPreference, () => false);
@@ -68,10 +70,10 @@ export function CareCarousel({ services }: { services: CareService[] }) {
       <div className="care-carousel-stage">
         <div className="care-carousel-inner">
           <header className="care-carousel-intro">
-            <h2 id="care-title">Good dentistry begins with understanding.</h2>
-            <p>Services and treatments are explained clearly, with a plan shaped around each patient.</p>
+            <h2 id="care-title">{isAr ? "طب الأسنان الجيد يبدأ بالفهم." : "Good dentistry begins with understanding."}</h2>
+            <p>{isAr ? "نشرح الخدمات والعلاجات بوضوح، مع خطة مصممة لكل مريض." : "Services and treatments are explained clearly, with a plan shaped around each patient."}</p>
           </header>
-          <div className="care-carousel-window" role="region" aria-roledescription="carousel" aria-label="Dental care services">
+          <div className="care-carousel-window" role="region" aria-roledescription="carousel" aria-label={isAr ? "خدمات رعاية الأسنان" : "Dental care services"}>
             <div className="care-carousel-track">
               {services.map((service, index) => {
                 const image = serviceImages[index % serviceImages.length];
@@ -90,7 +92,7 @@ export function CareCarousel({ services }: { services: CareService[] }) {
                       <h3>{service.title}</h3>
                       <p>{service.description}</p>
                       <Link className="care-carousel-link" href="/services">
-                        Explore treatments
+                        {isAr ? "استكشف العلاجات" : "Explore treatments"}
                         <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
                           <path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
@@ -101,7 +103,7 @@ export function CareCarousel({ services }: { services: CareService[] }) {
               })}
             </div>
           </div>
-          <div className="care-carousel-progress" role="progressbar" aria-label="Service carousel progress" aria-valuemin={1} aria-valuemax={services.length} aria-valuenow={activeSlide + 1}>
+          <div className="care-carousel-progress" role="progressbar" aria-label={isAr ? "تقدم عرض الخدمات" : "Service carousel progress"} aria-valuemin={1} aria-valuemax={services.length} aria-valuenow={activeSlide + 1}>
             <span />
           </div>
         </div>

@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePublicLocale } from "@/components/public/public-locale-provider";
 import "./toothScroll.css";
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
 export default function ToothScroll() {
+    const { isAr } = usePublicLocale();
     const sectionRef = useRef<HTMLElement>(null);
 
     useEffect(() => {
@@ -44,7 +46,13 @@ export default function ToothScroll() {
 
     return (
         <section ref={sectionRef} className="tooth-section">
-            <h2 className="tooth-title">A clean tooth is a <span className="underline text-teal-700">happy</span> tooth</h2>
+            <h2 className="tooth-title">
+                {isAr ? (
+                    <>السن النظيف هو سن <span className="underline text-teal-700">سعيد</span></>
+                ) : (
+                    <>A clean tooth is a <span className="underline text-teal-700">happy</span> tooth</>
+                )}
+            </h2>
             <div className="tooth-stage">
                 <div className="tooth-wrap">
                     <svg viewBox="0 0 200 260" className="tooth-svg" role="img" aria-label="Illustration of a tooth being cleaned">
