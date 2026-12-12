@@ -159,8 +159,11 @@ export const tasks = pgTable("tasks", {
     patientId: uuid("patient_id").references(() => patients.id),
     dueDate: date("due_date"),
     createdBy: text("created_by"),
+    sourceKey: text("source_key"),
     ...stamps,
-}).enableRLS();
+}, (table) => [
+    uniqueIndex("tasks_source_key_unique").on(table.sourceKey),
+]).enableRLS();
 
 export const auditLogs = pgTable("audit_logs", {
     id: uuid("id").primaryKey().defaultRandom(),

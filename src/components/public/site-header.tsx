@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Show, UserButton, useUser, useOrganizationList } from "@clerk/nextjs";
 import { ArrowUpRight, BrandSymbol } from "@/components/icons";
 import { usePublicLocale } from "@/components/public/public-locale-provider";
@@ -10,6 +10,8 @@ import { usePublicLocale } from "@/components/public/public-locale-provider";
 export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelist: boolean; showPatientAccount: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const { isAr, toggleLocale } = usePublicLocale();
   const { user } = useUser();
@@ -32,6 +34,28 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    navRef.current?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
+
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (!navRef.current?.contains(event.target as Node)) setMobileMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMobileMenuOpen(false);
+      menuToggleRef.current?.focus();
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileMenuOpen]);
+
   const navLinks = [
     { href: "/", label: isAr ? "الرئيسية" : "Home" },
     { href: "/about", label: isAr ? "عن العيادة" : "About" },
@@ -53,7 +77,17 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
         </span>
       </Link>
 
-      <nav id="main-nav" className={`main-nav  ${mobileMenuOpen ? "open" : ""}`} aria-label="Main navigation">
+      <nav
+        id="main-nav"
+        ref={navRef}
+        className={`main-nav  ${mobileMenuOpen ? "open" : ""}`}
+        aria-label="Main navigation"
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setMobileMenuOpen(false);
+          }
+        }}
+      >
         <ul className="nav-list">
           <li className="nav-locale-item">
             <button
@@ -145,11 +179,13 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
         </Show>
 
         <button
+          ref={menuToggleRef}
+          type="button"
           className="mobile-menu-toggle"
           aria-expanded={mobileMenuOpen}
           aria-controls="main-nav"
           aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          onClick={() => setMobileMenuOpen(mobileMenuOpen ? false : true)}
         >
           {mobileMenuOpen ? (
             <svg className="inline-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
