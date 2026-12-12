@@ -17,11 +17,11 @@ Northline is a Next.js 16 dental-clinic application built on the DentoRash templ
 - Patient directory, patient profiles, registration, editing, archival, medical history/allergy alerts, clinical notes (deletion and collapsed older-note lists), consent evidence, and a linked activity timeline
 - Appointment calendar and appointment CRUD with overlap checks for assigned doctors and rooms
 - Booking and cancellation request queue
-- Tasks and follow-ups
+- Tasks and follow-ups, including generated invoice/claim, low-stock, and due lab reminders
 - FDI tooth chart/odontogram with UUID-linked patients and finding history
-- Treatment plans with versioned patient-approval evidence
+- Treatment plans with versioned patient-approval evidence, date-range filtering, CSV export, and ten-plan pages
 - Lab orders
-- Invoices with optional treating-doctor attribution and recorded payments
+- Invoices with optional treating-doctor attribution, recorded payments, and audited deletion
 - Insurance claims and recorded reimbursement receipts
 - Inventory with a stock movement ledger
 - Owner-only expense ledger
@@ -146,6 +146,7 @@ For UI work, also verify:
 - Booking requests are not instant bookings. The clinic must confirm them in the staff reservation queue.
 - Patient cancellation is a request for staff review and does not change the appointment until approved.
 - Appointment confirmation and reminder notices appear only in the opted-in patient's in-app account; push, SMS, email, WhatsApp automation, and background delivery are not implemented.
+- Automatic invoice, low-stock, and lab follow-ups are reconciled when staff select **Check automatic follow-ups** on the Tasks page; there is no background scheduler.
 - Consent wording must be entered by the clinic. Staff can record checked paper or witnessed in-person signatures; electronic signing and scanned-file uploads are not implemented.
 - WhatsApp uses direct links rather than WhatsApp Cloud automation.
 - Analytics includes only expenses entered in the owner-only expense ledger. Patient payments are grouped by invoice issue date because payments do not have a separate payment-date ledger; legacy insurance approvals without a recorded date appear as undated in All History.

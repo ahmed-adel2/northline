@@ -63,16 +63,16 @@ The contact page reads clinic opening hours and the next 14 days of appointment 
 ### Staff system
 
 - `/dashboard`: today's appointments, waiting/in-progress counts, open tasks, active patient count, and due follow-ups.
-- `/patients`: searchable patient directory, filtering, registration, detail, edit, archive, allergy/medical-history safety information, clinical notes (including permission-checked deletion and collapsed older-note lists), consent evidence, plan approvals, and a patient timeline.
+- `/patients`: searchable patient directory, status filtering, ten-record pages, and Excel-compatible CSV export of all unarchived records matching the selected status and search; registration, detail, edit, archive, allergy/medical-history safety information, clinical notes (including permission-checked deletion and collapsed older-note lists), consent evidence, plan approvals, and a patient timeline.
 - `/calendar`: schedule views, appointment creation and editing, status, rooms, doctors, procedures, date filtering, and overlap checks for assigned doctors and rooms.
 - `/reservations`: review and confirm/decline public booking requests and approve/decline cancellation requests.
-- `/tasks`: task creation, assignment, priorities, due dates, status updates, and patient-linked follow-ups.
+- `/tasks`: task creation, assignment, priorities, due dates, status updates, and patient-linked follow-ups. The permission-checked **Check automatic follow-ups** action reconciles deduplicated reminders for unpaid invoices due within seven days (including linked insurance-claim context), inventory at or below its minimum safety level, and lab orders due or overdue; resolved alerts are completed automatically.
 - `/clinical`: FDI tooth chart/odontogram, UUID-linked patients, current tooth findings, and append-only finding history.
-- `/treatment-plans`: patient and doctor planning, itemized care stages, amounts, status, plan updates, and versioned patient-approval evidence.
+- `/treatment-plans`: patient and dentist planning, itemized care stages, adding/editing/deleting stages on existing plans, amounts, status, versioned patient-approval evidence, date-range filtering, CSV export, and ten-plan pages. Stage changes are blocked after approval evidence or recorded payments.
 - `/labs`: lab order tracking for partners, work types, tooth, dates, cost, and status.
-- `/invoices`: draft/issued/partial/paid/overdue invoice data, optional treating-doctor attribution, payment recording, editing, and PDF/print-oriented UI.
-- `/insurance`: insurance claim records, submission/approval/rejection states, and recorded reimbursement receipts.
-- `/inventory`: stock items, categories, quantities, minimum levels, suppliers, costs, statuses, restocking, and a movement history for opening balances, receipts, adjustments, consumption, and expiry write-offs.
+- `/invoices`: draft/issued/partial/paid/overdue invoice data, optional treating-doctor attribution, payment recording, editing, audited deletion, and PDF/print-oriented UI.
+- `/insurance`: insurance claim records, submission/approval/rejection states, recorded reimbursement receipts, claim deletion when no reimbursements exist, and readable mobile reimbursement history.
+- `/inventory`: stock items, categories, quantities, minimum levels, suppliers, costs, statuses, item editing/deletion actions, signed stock adjustments in the edit form and movement history, and movement records for opening balances, receipts, consumption, and expiry write-offs. Items with movement history cannot be deleted to preserve the audit trail.
 - `/expenses`: owner-only entry and review of actual recorded clinic expenses.
 - `/analytics`: all/daily/weekly/monthly/yearly practice analytics, billed invoices, patient payments, insurer approvals, reimbursement receipts, recorded expenses, doctor commission shares, patient status, top procedures, and CSV export.
 - `/qr`: clinic QR check-in content and a date-bounded, minimized, audited arrival export.
