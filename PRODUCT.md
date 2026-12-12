@@ -52,7 +52,7 @@ The core operating loop is: find or register a patient, book a visit, check in, 
 - `/pricelist`: public procedure prices; hidden when `clinic_settings.public_pricelist` is false.
 - `/cases`: before/after case examples, clearly identified as demo data.
 - `/testimonials`: synthetic testimonials and feedback presentation.
-- `/loyalty-points`: authenticated patient hub for appointment/request status, visit dates, and opt-in in-app updates; the loyalty balance is hidden when loyalty is disabled.
+- `/account`: authenticated patient account for appointment/request status, visit dates, and opt-in in-app updates. The loyalty points balance is an optional section controlled by the loyalty availability setting; the Account page remains available when that section is off.
 - `/contact`: clinic address, phone, email, opening hours, Google Maps link, WhatsApp/call actions, and database-backed appointment requests.
 - Sticky public header/footer, WhatsApp contact button, and responsive public layout.
 - `/checkin`: Clerk sign-in required; records an arrival and attempts to match it to a patient by email or phone.

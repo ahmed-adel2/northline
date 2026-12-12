@@ -4,12 +4,12 @@ Northline is a Next.js 16 dental-clinic application built on the DentoRash templ
 
 ### Public website
 
-- Home, about, services, team, pricelist, cases, testimonials, loyalty, and contact pages
+- Home, about, services, team, pricelist, cases, testimonials, patient account, and contact pages
 - Responsive clinic header/footer and sticky WhatsApp action
-- Public clinic settings for name, address, phone, email, opening hours, pricelist, and loyalty
+- Public clinic settings for name, address, phone, email, opening hours, pricelist visibility, and loyalty points visibility
 - Clerk-backed patient check-in/arrival registration
 - Contact-page availability and database-backed booking requests; staff review requests in a reservation queue
-- Authenticated patient hub for appointment/request status, visit dates, opt-in in-app updates (including appointment confirmation, reminder, reschedule, and cancellation notices), and loyalty points (no clinical or financial record exposure)
+- Authenticated patient Account for appointment/request status, visit dates, opt-in in-app updates (including appointment confirmation, reminder, reschedule, and cancellation notices), and an optional loyalty points balance (no clinical or financial record exposure)
 
 ### Staff system
 
@@ -107,7 +107,7 @@ pnpm run dev
 
 Open `http://localhost:3000`.
 
-Public routes include `/`, `/about`, `/services`, `/team`, `/pricelist`, `/cases`, `/testimonials`, `/loyalty-points`, `/contact`, `/checkin`, `/sign-in`, and `/sign-up`.
+Public routes include `/`, `/about`, `/services`, `/team`, `/pricelist`, `/cases`, `/testimonials`, `/account`, `/contact`, `/checkin`, `/sign-in`, and `/sign-up`.
 
 Staff routes start at `/dashboard` and include `/patients`, `/calendar`, `/reservations`, `/tasks`, `/clinical`, `/treatment-plans`, `/labs`, `/invoices`, `/insurance`, `/expenses`, `/inventory`, `/analytics`, `/qr`, `/staff`, and `/settings`.
 
