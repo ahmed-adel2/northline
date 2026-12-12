@@ -124,7 +124,7 @@ export function ExpenseClient({ initialExpenses }: { initialExpenses: Expense[] 
         </form>
       </section>
 
-      <section className="card analytics-table-card">
+      <section className="card analytics-table-card mt-8">
         <div className="card-header">
           <div>
             <h2>Recent recorded expenses</h2>
@@ -154,7 +154,7 @@ export function ExpenseClient({ initialExpenses }: { initialExpenses: Expense[] 
                 <option value="all-history">All history</option>
               </select>
             </label>
-            <button type="button" className="button button-secondary" onClick={handleExportExpenseHistory}>
+            <button type="button" className="button button-secondary mr-2" onClick={handleExportExpenseHistory}>
               Download for Excel
             </button>
           </div>

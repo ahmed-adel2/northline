@@ -12,6 +12,7 @@ import { googleMapsSearchUrl } from "@/lib/google-maps";
 import { waLink } from "@/lib/format";
 import { cancelVisit, createAppointmentReservation } from "./actions";
 import type { CancelVisitState } from "./actions";
+import { usePublicLocale } from "@/components/public/public-locale-provider";
 
 export type ContactAvailabilityDay = {
   date: string;
@@ -171,6 +172,7 @@ export function ContactClient({
     cancellationPending: boolean;
   } | null;
 }) {
+  const { isAr } = usePublicLocale();
   const [step, setStep] = useState(0);
   const [selectedTime, setSelectedTime] = useState<SelectedTime | null>(null);
   const [selectionError, setSelectionError] = useState("");
@@ -291,10 +293,12 @@ export function ContactClient({
     <>
       <section className="page-hero" aria-labelledby="page-title">
         <div className="page-hero-copy">
-          <p className="hero-location"><span aria-hidden="true" /> Direct clinic desk</p>
-          <h1 id="page-title">Start a conversation.</h1>
+          <p className="hero-location"><span aria-hidden="true" /> {isAr ? "مكتب العيادة المباشر" : "Direct clinic desk"}</p>
+          <h1 id="page-title">{isAr ? "ابدأ حواراً." : "Start a conversation."}</h1>
           <p className="hero-description">
-            Whether you are booking a routine hygiene check, consulting on treatment plans, or have questions about care — we are here to help.
+            {isAr
+              ? "سواء كنت تحجز فحصاً دورياً، أو تستشير حول خطة علاج، أو لديك أسئلة عن الرعاية — نحن هنا لمساعدتك."
+              : "Whether you are booking a routine hygiene check, consulting on treatment plans, or have questions about care — we are here to help."}
           </p>
         </div>
         <PageHeroVisual src="/images/hero-contact.jpg" />
@@ -304,9 +308,11 @@ export function ContactClient({
         <div className="contact-grid">
           <div className="contact-info">
             <div className="contact-info-header">
-              <h2 id="contact-title">Connect directly with our care team</h2>
+              <h2 id="contact-title">{isAr ? "تواصل مباشرة مع فريق الرعاية" : "Connect directly with our care team"}</h2>
               <p className="contact-lead">
-                Reach us via your preferred channel. We respond promptly during clinical hours with clear guidance and unhurried answers.
+                {isAr
+                  ? "تواصل معنا عبر قناتك المفضلة. نرد بسرعة خلال ساعات العمل بإرشادات واضحة وإجابات وافية."
+                  : "Reach us via your preferred channel. We respond promptly during clinical hours with clear guidance and unhurried answers."}
               </p>
             </div>
 
@@ -316,13 +322,13 @@ export function ContactClient({
                   <div className="contact-card-main">
                     <div className="contact-icon-bubble"><PhoneIcon /></div>
                     <div className="contact-card-text">
-                      <span className="contact-card-label">Direct phone line</span>
-                      <span className="contact-card-value">{phone}</span>
+                      <span className="contact-card-label">{isAr ? "خط الهاتف المباشر" : "Direct phone line"}</span>
+                      <span className="contact-card-value" dir="ltr">{phone}</span>
                     </div>
                   </div>
                   <div className="contact-card-action">
-                    <button type="button" className={`contact-action-btn ${copiedKey === "phone" ? "copied" : ""}`} onClick={(e) => handleCopy(phone, "phone", e)} title="Copy phone number">
-                      {copiedKey === "phone" ? <><CheckIcon /> Copied</> : <><CopyIcon /> Copy</>}
+                    <button type="button" className={`contact-action-btn ${copiedKey === "phone" ? "copied" : ""}`} onClick={(e) => handleCopy(phone, "phone", e)} title={isAr ? "نسخ رقم الهاتف" : "Copy phone number"}>
+                      {copiedKey === "phone" ? <><CheckIcon /> {isAr ? "تم النسخ" : "Copied"}</> : <><CopyIcon /> {isAr ? "نسخ" : "Copy"}</>}
                     </button>
                     <ArrowUpRight />
                   </div>
@@ -333,36 +339,36 @@ export function ContactClient({
                   <div className="contact-card-main">
                     <div className="contact-icon-bubble"><MailIcon /></div>
                     <div className="contact-card-text">
-                      <span className="contact-card-label">Email inquiries</span>
+                      <span className="contact-card-label">{isAr ? "استفسارات البريد الإلكتروني" : "Email inquiries"}</span>
                       <span className="contact-card-value">{email}</span>
                     </div>
                   </div>
                   <div className="contact-card-action">
-                    <button type="button" className={`contact-action-btn ${copiedKey === "email" ? "copied" : ""}`} onClick={(e) => handleCopy(email, "email", e)} title="Copy email address">
-                      {copiedKey === "email" ? <><CheckIcon /> Copied</> : <><CopyIcon /> Copy</>}
+                    <button type="button" className={`contact-action-btn ${copiedKey === "email" ? "copied" : ""}`} onClick={(e) => handleCopy(email, "email", e)} title={isAr ? "نسخ البريد الإلكتروني" : "Copy email address"}>
+                      {copiedKey === "email" ? <><CheckIcon /> {isAr ? "تم النسخ" : "Copied"}</> : <><CopyIcon /> {isAr ? "نسخ" : "Copy"}</>}
                     </button>
                     <ArrowUpRight />
                   </div>
                 </a>
               </li>
               <li>
-                <a href={waLink(phone)} target="_blank" rel="noopener noreferrer" className="contact-card-item" aria-label="Chat on WhatsApp with clinic reception">
+                <a href={waLink(phone)} target="_blank" rel="noopener noreferrer" className="contact-card-item" aria-label={isAr ? "تواصل عبر واتساب مع استقبال العيادة" : "Chat on WhatsApp with clinic reception"}>
                   <div className="contact-card-main">
                     <div className="contact-icon-bubble"><WhatsAppIcon /></div>
                     <div className="contact-card-text">
-                      <span className="contact-card-label">WhatsApp Instant <span className="live-badge">Fast reply</span></span>
-                      <span className="contact-card-value">Open WhatsApp Chat</span>
+                      <span className="contact-card-label">{isAr ? "واتساب فوري" : "WhatsApp Instant"} <span className="live-badge">{isAr ? "رد سريع" : "Fast reply"}</span></span>
+                      <span className="contact-card-value">{isAr ? "فتح محادثة واتساب" : "Open WhatsApp Chat"}</span>
                     </div>
                   </div>
                   <div className="contact-card-action"><ArrowUpRight /></div>
                 </a>
               </li>
               <li>
-                <a href={googleMapsSearchUrl(address)} target="_blank" rel="noopener noreferrer" className="contact-card-item" aria-label="View clinic location on Google Maps">
+                <a href={googleMapsSearchUrl(address)} target="_blank" rel="noopener noreferrer" className="contact-card-item" aria-label={isAr ? "عرض موقع العيادة على خرائط جوجل" : "View clinic location on Google Maps"}>
                   <div className="contact-card-main">
                     <div className="contact-icon-bubble"><MapPinIcon /></div>
                     <div className="contact-card-text">
-                      <span className="contact-card-label">Clinic Location</span>
+                      <span className="contact-card-label">{isAr ? "موقع العيادة" : "Clinic Location"}</span>
                       <span className="contact-card-value">{address}</span>
                     </div>
                   </div>
@@ -372,12 +378,12 @@ export function ContactClient({
             </ul>
 
             <section className="next-visit-section" aria-labelledby="next-visit-title">
-              <h3 id="next-visit-title">{signedIn ? "Your next visit" : "Sign in to review your next visit"}</h3>
+              <h3 id="next-visit-title">{signedIn ? (isAr ? "زيارتك القادمة" : "Your next visit") : (isAr ? "سجّل الدخول لمراجعة زيارتك القادمة" : "Sign in to review your next visit")}</h3>
               {!signedIn ? (
                 <>
-                  <p>Your next confirmed clinic visit will appear here after you sign in.</p>
+                  <p>{isAr ? "ستظهر زيارتك القادمة المؤكدة هنا بعد تسجيل الدخول." : "Your next confirmed clinic visit will appear here after you sign in."}</p>
                   <Link className="button button-primary next-visit-sign-in" href="/sign-in?redirect_url=%2Fcontact">
-                    Sign in
+                    {isAr ? "تسجيل الدخول" : "Sign in"}
                   </Link>
                 </>
               ) : (
@@ -401,7 +407,9 @@ export function ContactClient({
                   {nextVisit ? (
                     <>
                       <p className="next-visit-status">
-                        {nextVisit.cancellationPending ? "Cancellation request awaiting clinic review" : "Confirmed by clinic reception"}
+                        {nextVisit.cancellationPending
+                          ? isAr ? "طلب الإلغاء بانتظار مراجعة العيادة" : "Cancellation request awaiting clinic review"
+                          : isAr ? "مؤكد من استقبال العيادة" : "Confirmed by clinic reception"}
                       </p>
                       <div className="next-visit-appointment">
                         <div className="next-visit-date-tile" aria-hidden="true">
@@ -416,28 +424,28 @@ export function ContactClient({
                           <time className="next-visit-date" dateTime={nextVisit.date}>{formatWeekdayDate(nextVisit.date)}</time>
                           <time className="next-visit-time" dateTime={`${nextVisit.date}T${nextVisit.time}`}>{formatTime(nextVisit.time)}</time>
                           <p className="next-visit-doctor">
-                            <span>Assigned doctor:</span> {nextVisit.doctorName ?? "Not assigned"}
+                            <span>{isAr ? "الطبيب المعالج:" : "Assigned doctor:"}</span> {nextVisit.doctorName ?? (isAr ? "غير محدد" : "Not assigned")}
                           </p>
                         </div>
                       </div>
                       {nextVisit.cancellationPending ? null : confirmCancel ? (
-                        <div className="next-visit-confirm" role="group" aria-label="Confirm visit cancellation">
-                          <p>Ask reception to cancel this confirmed visit. The visit remains scheduled until the clinic reviews your request.</p>
+                        <div className="next-visit-confirm" role="group" aria-label={isAr ? "تأكيد إلغاء الزيارة" : "Confirm visit cancellation"}>
+                          <p>{isAr ? "اطلب من الاستقبال إلغاء هذه الزيارة المؤكدة. تبقى الزيارة مجدولة حتى تراجع العيادة طلبك." : "Ask reception to cancel this confirmed visit. The visit remains scheduled until the clinic reviews your request."}</p>
                           <div className="next-visit-actions">
                             <button className="button button-secondary" type="button" onClick={() => setConfirmCancel(false)} disabled={isCancelling}>
-                              Keep visit
+                              {isAr ? "الإبقاء على الزيارة" : "Keep visit"}
                             </button>
                             <form action={cancelAction} onSubmit={handleCancelSubmit}>
                               <input type="hidden" name="appointmentId" value={nextVisit.id} />
                               <button className="button next-visit-cancel-confirm" type="submit" disabled={isCancelling}>
-                                {isCancelling ? "Sending request…" : "Request cancellation"}
+                                {isCancelling ? (isAr ? "جارٍ إرسال الطلب…" : "Sending request…") : (isAr ? "طلب إلغاء" : "Request cancellation")}
                               </button>
                             </form>
                           </div>
                         </div>
                       ) : (
                         <button className="button next-visit-cancel" type="button" onClick={() => setConfirmCancel(true)}>
-                          Request cancellation
+                          {isAr ? "طلب إلغاء" : "Request cancellation"}
                         </button>
                       )}
                       {cancelState.error && <p className="next-visit-error" role="alert">{cancelState.error}</p>}
@@ -455,28 +463,28 @@ export function ContactClient({
           <div className="contact-form-wrap">
             <form className="contact-form appointment-reservation-form" noValidate onSubmit={handleSubmit}>
               <div className="contact-form-header">
-                <h3>{step === 0 ? "Request an appointment" : step === 1 ? "Your contact details" : "Request received"}</h3>
-                <p>{step === 0 ? "Choose a time from the clinic’s current availability for the next 14 days." : step === 1 ? "Share your name and the best number for the clinic to reach you." : "Your request is now waiting for clinic review."}</p>
+                <h3>{step === 0 ? (isAr ? "طلب موعد" : "Request an appointment") : step === 1 ? (isAr ? "بيانات التواصل" : "Your contact details") : (isAr ? "تم استلام الطلب" : "Request received")}</h3>
+                <p>{step === 0 ? (isAr ? "اختر وقتاً من المواعيد المتاحة حالياً في العيادة خلال الـ 14 يوماً القادمة." : "Choose a time from the clinic’s current availability for the next 14 days.") : step === 1 ? (isAr ? "شاركنا اسمك وأفضل رقم للتواصل معك." : "Share your name and the best number for the clinic to reach you.") : (isAr ? "طلبك الآن بانتظار مراجعة العيادة." : "Your request is now waiting for clinic review.")}</p>
               </div>
 
-              <div className="appointment-step-indicator" aria-label={`Step ${step + 1} of 3`}>
+              <div className="appointment-step-indicator" aria-label={isAr ? `الخطوة ${step + 1} من 3` : `Step ${step + 1} of 3`}>
                 {[0, 1, 2].map((item) => <span className={item <= step ? "is-current" : ""} key={item} />)}
               </div>
 
               {step === 0 && <div className="appointment-step-content">
-                <p className="appointment-step-label" id="appointment-time-heading">Available times · next 14 days</p>
+                <p className="appointment-step-label" id="appointment-time-heading">{isAr ? "الأوقات المتاحة · الـ 14 يوماً القادمة" : "Available times · next 14 days"}</p>
                 {totalAvailable === 0 ? <div className="appointment-empty-state" role="status">
-                  <p>There are no free times listed for the next two weeks.</p>
-                  <a href={waLink(phone)} target="_blank" rel="noopener noreferrer">Contact the clinic on WhatsApp <ArrowUpRight /></a>
+                  <p>{isAr ? "لا توجد أوقات متاحة خلال الأسبوعين القادمين." : "There are no free times listed for the next two weeks."}</p>
+                  <a href={waLink(phone)} target="_blank" rel="noopener noreferrer">{isAr ? "تواصل مع العيادة عبر واتساب" : "Contact the clinic on WhatsApp"} <ArrowUpRight /></a>
                 </div> : <div className="appointment-days" aria-labelledby="appointment-time-heading">
                   {availability.map((day, index) => {
                     const dayAvailable = day.slots.filter((slot) => !slot.booked).length;
                     return <details className="appointment-day" key={day.date} open={index === 0}>
                       <summary>
                         <span><strong>{day.weekday}</strong><small>{formatDate(day.date)}</small></span>
-                        <span className="appointment-day-count">{day.closed ? "Closed" : `${dayAvailable} free`}</span>
+                        <span className="appointment-day-count">{day.closed ? (isAr ? "مغلق" : "Closed") : isAr ? `${dayAvailable} متاح` : `${dayAvailable} free`}</span>
                       </summary>
-                      {day.closed || day.slots.length === 0 ? <p className="appointment-day-empty">Clinic is closed this day.</p> : <div className="appointment-time-grid" aria-label={`Appointment times for ${formatDate(day.date)}`}>
+                      {day.closed || day.slots.length === 0 ? <p className="appointment-day-empty">{isAr ? "العيادة مغلقة في هذا اليوم." : "Clinic is closed this day."}</p> : <div className="appointment-time-grid" aria-label={isAr ? `مواعيد ${formatDate(day.date)}` : `Appointment times for ${formatDate(day.date)}`}>
                         {day.slots.map((slot) => {
                           const isSelected = selectedTime?.date === day.date && selectedTime.time === slot.time;
                           return <button
@@ -543,8 +551,8 @@ export function ContactClient({
                 ) : (
                   <p className="appointment-confirmation-note">Sign in with the account linked to your patient record to review appointment updates. In-app updates do not send messages outside the portal.</p>
                 )}
-                <Link className="button button-primary submit-button" href={accountLinked ? "/loyalty-points" : "/sign-in?redirect_url=%2Floyalty-points"}>
-                  {accountLinked ? "Open loyalty points" : "Sign in to view Loyalty Points"} <ArrowUpRight />
+                <Link className="button button-primary submit-button" href={accountLinked ? "/account" : "/sign-in?redirect_url=%2Faccount"}>
+                  {accountLinked ? "Open your account" : "Sign in to view your account"} <ArrowUpRight />
                 </Link>
               </div>}
 

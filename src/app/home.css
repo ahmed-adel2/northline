@@ -974,7 +974,7 @@ a {
   list-style: none;
 }
 
-.loyalty-mobile-nav {
+.patient-account-mobile-nav {
   display: none;
 }
 
@@ -4226,7 +4226,7 @@ a.contact-card-item:hover .contact-arrow-icon {
   }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1170px) {
   .main-nav:not(.open) {
     display: none;
   }
@@ -4413,6 +4413,13 @@ body:has(.public-main),
   text-decoration-color: transparent;
   text-decoration-thickness: 2px;
   text-underline-offset: 0.42rem;
+}
+
+.nav-locale-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  order: 1;
 }
 
 .nav-list a:hover,
@@ -5819,7 +5826,7 @@ body:has(.public-main),
   gap: clamp(0.35rem, 0.8vw, 0.75rem);
 }
 
-@media (max-width: 1260px) {
+@media (max-width: 1270px) {
   .site-header {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -5842,12 +5849,16 @@ body:has(.public-main),
     position: absolute;
     inset-inline-start: auto;
     inset-inline-end: max(1rem, calc((100% - 1440px) / 2));
-    top: 100%;
+    inset-block-start: 100%;
+    inset-block-end: auto;
     z-index: 60;
     display: flex;
     width: min(24rem, 85vw);
-    max-height: min(70dvh, 32rem);
+    max-width: none;
+    max-height: min(calc(100dvh - 5.5rem), 32rem);
     flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
     gap: 0;
     overflow-y: auto;
     margin: 0;
@@ -5856,9 +5867,12 @@ body:has(.public-main),
     padding: 0.5rem 1rem 1rem;
     background: var(--clinic-surface);
     box-shadow: 0 14px 30px rgba(24, 50, 53, 0.12);
+    opacity: 1;
+    transform: none;
   }
 
   .main-nav.open .nav-list {
+    flex: 0 0 auto;
     flex-direction: column;
     align-items: stretch;
     gap: 0;
@@ -5866,6 +5880,11 @@ body:has(.public-main),
 
   .main-nav.open .nav-list li {
     border-bottom: 1px solid var(--clinic-hairline);
+  }
+
+  .main-nav.open .nav-locale-item {
+    min-height: 44px;
+    order: -1;
   }
 
   .main-nav.open .nav-list a {
@@ -5881,29 +5900,29 @@ body:has(.public-main),
   }
 }
 
-@media (max-width: 348px) {
+@media (max-width: 360px) {
   .site-header {
     column-gap: 0.5rem;
     padding-inline: 0.75rem;
   }
 
-  #loyalty-points-button {
+  #patient-account-button {
     display: none;
   }
 
-  .main-nav.open .loyalty-mobile-nav {
+  .main-nav.open .patient-account-mobile-nav {
     display: block;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .main-nav.open .loyalty-mobile-nav li {
+  .main-nav.open .patient-account-mobile-nav li {
     border: 0;
     padding-top: -1rem;
   }
 
-  .main-nav.open .loyalty-mobile-nav .button-secondary {
+  .main-nav.open .patient-account-mobile-nav .button-secondary {
     display: flex;
     min-height: 44px;
     align-items: center;
@@ -5938,7 +5957,7 @@ body:has(.public-main),
   }
 }
 
-@media (min-width: 1251px) {
+@media (min-width: 1271px) {
   .main-nav.open {
     position: static;
     inset: auto;
@@ -5972,7 +5991,7 @@ body:has(.public-main),
   }
 }
 
-.loyalty-hero {
+.patient-account-hero {
   align-items: center;
 }
 
@@ -6002,28 +6021,28 @@ body:has(.public-main),
   line-height: 1;
 }
 
-.loyalty-details {
+.patient-account-details {
   padding-block: clamp(3rem, 7vw, 6rem);
 }
 
-.loyalty-details-copy {
+.patient-account-copy {
   max-width: 42rem;
   border-top: 1px solid var(--clinic-hairline);
   padding-top: 2rem;
 }
 
-.loyalty-details-copy h2 {
+.patient-account-copy h2 {
   margin: 0 0 0.75rem;
   color: var(--clinic-ink);
 }
 
-.loyalty-details-copy p:not(.section-label) {
+.patient-account-copy p:not(.section-label) {
   max-width: 38rem;
   color: var(--clinic-muted);
   line-height: 1.7;
 }
 
-.loyalty-details-copy .button {
+.patient-account-copy .button {
   margin-top: 0.75rem;
 }
 
@@ -6043,7 +6062,7 @@ body:has(.public-main),
   padding-block: clamp(2.5rem, 5vw, 4.5rem) 6rem;
 }
 
-.patient-account-content > .loyalty-details-copy {
+.patient-account-content > .patient-account-copy {
   grid-column: 1 / -1;
   max-width: none;
   border-top: 0;
@@ -6051,14 +6070,14 @@ body:has(.public-main),
   padding: 0 0 1.75rem;
 }
 
-.patient-account-content .loyalty-details-copy h2 {
+.patient-account-content .patient-account-copy h2 {
   margin-bottom: 0.5rem;
   font-size: clamp(1.75rem, 3vw, 2.25rem);
   letter-spacing: -0.04em;
   line-height: 1.15;
 }
 
-.patient-account-content .loyalty-details-copy p:not(.section-label) {
+.patient-account-content .patient-account-copy p:not(.section-label) {
   margin-block: 0.5rem 0;
 }
 
@@ -6304,7 +6323,7 @@ body:has(.public-main),
 }
 
 @media (max-width: 767px) {
-  .loyalty-hero {
+  .patient-account-hero {
     align-items: stretch;
   }
 
@@ -7200,4 +7219,104 @@ body:has(.public-main),
   .home-page .treatment-preview {
     min-height: 14rem;
   }
+}
+
+
+/* =========================================================================
+   Arabic & RTL Support (Patient / Public Side)
+   ========================================================================= */
+.public-locale-root[dir="rtl"] {
+  direction: rtl;
+  font-family: var(--font-arabic), var(--font-geist-sans), system-ui, sans-serif;
+}
+
+.locale-toggle-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.7rem;
+  height: 2.35rem;
+  padding: 0 0.5rem 4px 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--clinic-line, #d6e3e3);
+  background: var(--clinic-teal-tint, #eef7f7);
+  color: var(--clinic-teal-deep, #065f60);
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 160ms ease;
+}
+
+.locale-toggle-btn:hover {
+  background: var(--clinic-teal-deep, #065f60);
+  border-color: var(--clinic-teal-deep, #065f60);
+  color: #ffffff;
+}
+
+.locale-toggle-btn:active {
+  transform: scale(0.96);
+}
+
+.locale-toggle-btn:focus-visible {
+  outline: 2px solid var(--clinic-teal, #087f80);
+  outline-offset: 2px;
+}
+
+.locale-toggle-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 1.25rem;
+}
+
+.locale-toggle-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.locale-toggle-ar {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.locale-toggle-en {
+  transform: translateY(100%);
+  opacity: 0;
+}
+
+.locale-toggle-btn.is-ar .locale-toggle-ar {
+  transform: translateY(-100%);
+  opacity: 0;
+}
+
+.locale-toggle-btn.is-ar .locale-toggle-en {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .locale-toggle-btn,
+  .locale-toggle-label {
+    transition: none;
+  }
+}
+
+.public-locale-root[dir="rtl"] .site-header .inline-icon,
+.public-locale-root[dir="rtl"] .button-primary svg,
+.public-locale-root[dir="rtl"] .button-link svg {
+  transform: scaleX(-1);
+}
+
+.public-locale-root[dir="rtl"] .whatsapp-chat-button {
+  right: auto;
+  left: 1.5rem;
 }

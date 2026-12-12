@@ -194,6 +194,6 @@ export async function setLoyaltyAvailability(enabled: boolean) {
   revalidateTag("clinic-settings", { expire: 0 });
   revalidatePath("/settings");
   revalidatePath("/", "layout");
-  revalidatePath("/loyalty-points");
+  revalidatePath("/account");
   return { ok: true, enabled };
 }

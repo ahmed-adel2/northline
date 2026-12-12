@@ -5,6 +5,7 @@ import Link from "next/link";
 import "@/app/home.css";
 import { PageHeroVisual } from "@/components/public/page-hero-visual";
 import { ArrowUpRight } from "@/components/icons";
+import { usePublicLocale } from "@/components/public/public-locale-provider";
 
 interface ServiceItem {
   number: string;
@@ -144,9 +145,99 @@ const serviceCategories = [
 ];
 
 export default function Services({ showPricelist }: { showPricelist: boolean }) {
+  const { isAr } = usePublicLocale();
   const [activeCategory, setActiveCategory] = useState<string>("all");
 
-  const filteredServices = services.filter(
+  const localizedCategories = isAr
+    ? [
+        { id: "all", label: "الكل" },
+        { id: "preventive", label: "الوقاية والتنظيف" },
+        { id: "restorative", label: "الترميم وعلاج الجذور" },
+        { id: "cosmetic", label: "التجميل والتقويم" },
+        { id: "specialized", label: "الأطفال والجراحة" },
+      ]
+    : serviceCategories;
+
+  const localizedServices = isAr
+    ? services.map((s) => {
+        const arMap: Record<string, { categoryLabel: string; title: string; description: string; duration: string; keyBenefits: string[] }> = {
+          "01": {
+            categoryLabel: "وقائي",
+            title: "طب الأسنان الوقائي والفحوصات",
+            description: "فحص رقمي داخل الفم، كشف مبكر شامل، وبرامج عناية شخصية للحفاظ على صحة فمك قبل ظهور المشكلات.",
+            duration: "30–45 دقيقة",
+            keyBenefits: ["تقييم شامل لصحة الفم", "فحص مبكر للأنسجة", "إزالة التصبغات بتقنية Airflow"],
+          },
+          "02": {
+            categoryLabel: "ترميمي",
+            title: "الترميمات والحشوات التجميلية",
+            description: "حشوات كمبوزيت وخزف متعددة الطبقات تلتصق بمينا السن الطبيعي لاستعادة الوظيفة دون إزالة أنسجة سليمة.",
+            duration: "45–90 دقيقة",
+            keyBenefits: ["مطابقة لون السن الطبيعي", "تحضير دقيق محافظ", "متانة عالية للمضغ"],
+          },
+          "03": {
+            categoryLabel: "تجميلي",
+            title: "تجميل الأسنان وتحسين الابتسامة",
+            description: "تبييض بالليزر داخل العيادة، قوالب تبييض منزلية، وعدسات خزفية محافظة مصممة لتناسب ملامح وجهك.",
+            duration: "45–90 دقيقة",
+            keyBenefits: ["معاينة رقمية للابتسامة", "أقل قدر من برد الأسنان", "تبييض آمن على المينا"],
+          },
+          "04": {
+            categoryLabel: "طوارئ",
+            title: "رعاية الطوارئ العاجلة في نفس اليوم",
+            description: "فرز فوري لآلام الأسنان الشديدة، الكسور أو سقوط الأسنان، والتورم المفاجئ مع التركيز أولاً على تخفيف الألم برفق.",
+            duration: "30–60 دقيقة",
+            keyBenefits: ["أولوية في الحجز", "تخفيف فوري للألم", "ضمادات مهدئة"],
+          },
+          "05": {
+            categoryLabel: "اللثة",
+            title: "علاج اللثة والرعاية اللثوية",
+            description: "تنظيف عميق بالموجات فوق الصوتية وعلاج البكتيريا لإيقاف النزيف وحماية العظم وتثبيت الأسنان.",
+            duration: "30–60 دقيقة",
+            keyBenefits: ["علاج الجيوب اللثوية", "التحكم بالبكتيريا", "خطط تقليل الجيوب"],
+          },
+          "06": {
+            categoryLabel: "علاج الجذور",
+            title: "علاج الجذور اللطيف (سحب العصب)",
+            description: "تطهير حديث بأدوات دوارة دقيقة لتهدئة جذور الأسنان المصابة، وإزالة الألم، والحفاظ على سنك الطبيعي.",
+            duration: "60–90 دقيقة",
+            keyBenefits: ["الحفاظ على الجذر الطبيعي", "جهاز قياس دقيق للجذر", "إغلاق محكم ضد البكتيريا"],
+          },
+          "07": {
+            categoryLabel: "أطفال",
+            title: "طب أسنان الأطفال",
+            description: "زيارات لطيفة ومريحة للرضع والأطفال والمراهقين لبناء الثقة وجعل زيارة طبيب الأسنان تجربة إيجابية.",
+            duration: "30–45 دقيقة",
+            keyBenefits: ["حشوات وقائية للشقوق", "تقييم خطر التسوس", "أجواء هادئة ومريحة"],
+          },
+          "08": {
+            categoryLabel: "تعويضات",
+            title: "تعويض الأسنان وتخطيط الزراعة",
+            description: "من تيجان الزيركون والجسور الثابتة إلى التخطيط الرقمي لزراعة الأسنان لاستعادة الوظيفة والابتسامة على المدى الطويل.",
+            duration: "45–90 دقيقة",
+            keyBenefits: ["طبعات رقمية ثلاثية الأبعاد", "توازن إطباق طبيعي", "مواد متوافقة حيوياً"],
+          },
+          "09": {
+            categoryLabel: "تقويم",
+            title: "استشارة التقويم والمقوّم الشفاف",
+            description: "تقييم شامل للإطباق وتخطيط رقمي ثلاثي الأبعاد لصفّ الأسنان باستخدام أنظمة التقويم الشفاف المريحة.",
+            duration: "30–45 دقيقة",
+            keyBenefits: ["تصحيح الإطباق", "خطة زمنية افتراضية", "قوالب قابلة للإزالة"],
+          },
+          "10": {
+            categoryLabel: "جراحة",
+            title: "جراحة الفم وضروس العقل",
+            description: "خلع لطيف للأسنان وإجراءات جراحية بسيطة تحت تخدير مريح مع متابعة دقيقة للتعافي.",
+            duration: "30–60 دقيقة",
+            keyBenefits: ["تقنية لطيفة دون رضّ", "دليل تعافٍ منزلي مفصل", "متابعة بعد الإجراء"],
+          },
+        };
+        const m = arMap[s.number];
+        return m ? { ...s, ...m } : s;
+      })
+    : services;
+
+  const filteredServices = localizedServices.filter(
     (s) => activeCategory === "all" || s.category === activeCategory
   );
 
@@ -155,38 +246,40 @@ export default function Services({ showPricelist }: { showPricelist: boolean }) 
       <section className="page-hero" aria-labelledby="page-title">
         <div className="page-hero-copy">
           <p className="hero-location">
-            <span aria-hidden="true" /> Clinical Care Spectrum
+            <span aria-hidden="true" /> {isAr ? "نطاق الرعاية السريرية" : "Clinical Care Spectrum"}
           </p>
-          <h1 id="page-title">Comprehensive care, shaped around you.</h1>
+          <h1 id="page-title">{isAr ? "رعاية شاملة، مصممة حولك." : "Comprehensive care, shaped around you."}</h1>
           <p className="hero-description">
-            Explore our clinical disciplines. Every treatment is delivered with modern instrumentation, conservative techniques, and full transparency.
+            {isAr
+              ? "استكشف تخصصاتنا السريرية. يُقدَّم كل علاج بأحدث الأدوات، وتقنيات محافظة، وشفافية كاملة."
+              : "Explore our clinical disciplines. Every treatment is delivered with modern instrumentation, conservative techniques, and full transparency."}
           </p>
         </div>
         <PageHeroVisual src="/images/hero-services.jpg" />
       </section>
 
       {/* Services Care Standard Strip */}
-      <section className="services-standard-strip" aria-label="Our Clinical Standard">
+      <section className="services-standard-strip" aria-label={isAr ? "معاييرنا السريرية" : "Our Clinical Standard"}>
         <div className="standards-grid">
           <div className="standard-card">
             <span className="standard-icon" aria-hidden="true">💎</span>
             <div className="standard-copy">
-              <strong>Biomimetic Philosophy</strong>
-              <span>Preserving natural healthy enamel and tissue first</span>
+              <strong>{isAr ? "فلسفة محافظة" : "Biomimetic Philosophy"}</strong>
+              <span>{isAr ? "الحفاظ على المينا والأنسجة الطبيعية أولاً" : "Preserving natural healthy enamel and tissue first"}</span>
             </div>
           </div>
           <div className="standard-card">
             <span className="standard-icon" aria-hidden="true">📷</span>
             <div className="standard-copy">
-              <strong>High-Def Digital Imaging</strong>
-              <span>Chairside visual screens so you see what we see</span>
+              <strong>{isAr ? "تصوير رقمي عالي الدقة" : "High-Def Digital Imaging"}</strong>
+              <span>{isAr ? "شاشات بجانب الكرسي لتشاهد ما نراه" : "Chairside visual screens so you see what we see"}</span>
             </div>
           </div>
           <div className="standard-card">
             <span className="standard-icon" aria-hidden="true">📋</span>
             <div className="standard-copy">
-              <strong>Itemized Estimates</strong>
-              <span>Clear written breakdown before procedures begin</span>
+              <strong>{isAr ? "تقديرات مفصّلة" : "Itemized Estimates"}</strong>
+              <span>{isAr ? "تفصيل مكتوب وواضح قبل بدء الإجراءات" : "Clear written breakdown before procedures begin"}</span>
             </div>
           </div>
         </div>
@@ -195,17 +288,19 @@ export default function Services({ showPricelist }: { showPricelist: boolean }) 
       <section className="services-section section-wrap animate-fade-in-up delay-300" aria-labelledby="services-title">
         <div className="section-intro">
           <div>
-            <p className="section-label">Our services</p>
-            <h2 id="services-title">Care shaped around your needs.</h2>
+            <p className="section-label">{isAr ? "خدماتنا" : "Our services"}</p>
+            <h2 id="services-title">{isAr ? "رعاية مصممة حول احتياجاتك." : "Care shaped around your needs."}</h2>
           </div>
           <p className="section-description">
-            Select a specialty to explore treatments, typical visit durations, and key clinical benefits.
+            {isAr
+              ? "اختر تخصصاً لاستكشاف العلاجات ومدة الزيارة المعتادة والفوائد السريرية."
+              : "Select a specialty to explore treatments, typical visit durations, and key clinical benefits."}
           </p>
         </div>
 
         {/* Filter Category Tabs */}
-        <div className="services-filter-bar" role="tablist" aria-label="Filter clinical services">
-          {serviceCategories.map((cat) => (
+        <div className="services-filter-bar" role="tablist" aria-label={isAr ? "تصفية الخدمات السريرية" : "Filter clinical services"}>
+          {localizedCategories.map((cat) => (
             <button
               key={cat.id}
               role="tab"
@@ -217,8 +312,8 @@ export default function Services({ showPricelist }: { showPricelist: boolean }) 
               <span>{cat.label}</span>
               <span className="filter-pill-count">
                 {cat.id === "all"
-                  ? services.length
-                  : services.filter((s) => s.category === cat.id).length}
+                  ? localizedServices.length
+                  : localizedServices.filter((s) => s.category === cat.id).length}
               </span>
             </button>
           ))}
@@ -245,7 +340,7 @@ export default function Services({ showPricelist }: { showPricelist: boolean }) 
                   </span>
                   <span className="service-category-tag">{service.categoryLabel}</span>
                   {service.popular && (
-                    <span className="service-popular-badge">Popular</span>
+                    <span className="service-popular-badge">{isAr ? "الأكثر طلباً" : "Popular"}</span>
                   )}
                 </div>
                 <h3>{service.title}</h3>
@@ -254,7 +349,7 @@ export default function Services({ showPricelist }: { showPricelist: boolean }) 
               <p className="service-desc">{service.description}</p>
 
               <div className="service-benefits-list">
-                <span className="benefits-label">What to expect:</span>
+                <span className="benefits-label">{isAr ? "ماذا تتوقع:" : "What to expect:"}</span>
                 <ul>
                   {service.keyBenefits.map((b) => (
                     <li key={b}>
@@ -274,7 +369,7 @@ export default function Services({ showPricelist }: { showPricelist: boolean }) 
                   href={`/contact?service=${encodeURIComponent(service.title)}`}
                   className="button-link service-action-link"
                 >
-                  Consultation <ArrowUpRight strokeWidth={1.8} />
+                  {isAr ? "استشارة" : "Consultation"} <ArrowUpRight strokeWidth={1.8} />
                 </Link>
               </div>
             </article>
@@ -286,19 +381,21 @@ export default function Services({ showPricelist }: { showPricelist: boolean }) 
       <section className="cta-section section-wrap animate-fade-in-up delay-400" aria-labelledby="cta-title">
         <div className="cta-card">
           <div className="cta-copy">
-            <span className="cta-badge">Need Advice?</span>
-            <h2 id="cta-title">Not sure which care is right for your smile?</h2>
+            <span className="cta-badge">{isAr ? "هل تحتاج نصيحة؟" : "Need Advice?"}</span>
+            <h2 id="cta-title">{isAr ? "لست متأكداً أي رعاية تناسب ابتسامتك؟" : "Not sure which care is right for your smile?"}</h2>
             <p>
-              Book an unhurried consultation. Our clinicians review your dental health, listen to your concerns, and outline clear choices.
+              {isAr
+                ? "احجز استشارة هادئة. يراجع أطباؤنا صحة أسنانك، ويستمعون لمخاوفك، ويوضحون لك الخيارات المتاحة."
+                : "Book an unhurried consultation. Our clinicians review your dental health, listen to your concerns, and outline clear choices."}
             </p>
           </div>
           <div className="cta-buttons">
             <Link href="/contact" className="button button-primary">
-              Book consultation <ArrowUpRight strokeWidth={1.8} />
+              {isAr ? "احجز استشارة" : "Book consultation"} <ArrowUpRight strokeWidth={1.8} />
             </Link>
             {showPricelist && (
               <Link href="/team" className="button button-outline">
-                View our Doctors →
+                {isAr ? "تعرّف على أطبائنا ←" : "View our Doctors →"}
               </Link>
             )}
           </div>

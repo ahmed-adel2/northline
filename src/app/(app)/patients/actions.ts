@@ -95,7 +95,7 @@ export async function updatePatient(code: string, _: FormState, f: FormData): Pr
   });
   revalidatePath("/patients");
   revalidatePath(`/patients/${code}`);
-  revalidatePath("/loyalty-points");
+  revalidatePath("/account");
   redirect(`/patients/${code}`);
 }
 

@@ -6,6 +6,7 @@ import { PageHeroVisual } from "@/components/public/page-hero-visual";
 import { googleMapsSearchUrl } from "@/lib/google-maps";
 import { waLink } from "@/lib/format";
 import Link from "next/link";
+import { usePublicLocale } from "@/components/public/public-locale-provider";
 
 interface TestimonialItem {
   id: string;
@@ -139,6 +140,7 @@ const categories = [
 ];
 
 export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
+  const { isAr } = usePublicLocale();
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [showShareModal, setShowShareModal] = useState<boolean>(false);
   const [messagePrepared, setMessagePrepared] = useState<boolean>(false);
@@ -209,38 +211,40 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
       <section className="page-hero" aria-labelledby="page-title">
         <div className="page-hero-copy">
           <p className="hero-location">
-            <span aria-hidden="true" /> Verified Patient Journeys
+            <span aria-hidden="true" /> {isAr ? "تجارب مرضى موثقة" : "Verified Patient Journeys"}
           </p>
-          <h1 id="page-title">Patient voices, genuine care.</h1>
+          <h1 id="page-title">{isAr ? "أصوات المرضى، رعاية حقيقية." : "Patient voices, genuine care."}</h1>
           <p className="hero-description">
-            Discover real patient perspectives on our transparent treatments, comfortable chairside manner, and clear estimates.
+            {isAr
+              ? "اكتشف آراء مرضانا الحقيقية حول علاجاتنا الشفافة، وأسلوبنا المريح، وتقديراتنا الواضحة."
+              : "Discover real patient perspectives on our transparent treatments, comfortable chairside manner, and clear estimates."}
           </p>
         </div>
         <PageHeroVisual src="/images/hero-testimonials.jpg" />
       </section>
 
       {/* Trust Highlights Strip */}
-      <section className="testimonials-trust-strip" aria-label="Patient Satisfaction Highlights">
+      <section className="testimonials-trust-strip" aria-label={isAr ? "أبرز مؤشرات رضا المرضى" : "Patient Satisfaction Highlights"}>
         <div className="trust-strip-inner">
           <div className="trust-stat-item">
             <span className="trust-stat-number">4.9 / 5</span>
             <div className="trust-stat-meta">
               <span className="trust-stars-row" aria-hidden="true">★★★★★</span>
-              <span className="trust-stat-label">Average Satisfaction</span>
+              <span className="trust-stat-label">{isAr ? "متوسط الرضا" : "Average Satisfaction"}</span>
             </div>
           </div>
           <div className="trust-divider" aria-hidden="true" />
           <div className="trust-stat-item">
             <span className="trust-stat-number">1,240+</span>
             <div className="trust-stat-meta">
-              <span className="trust-stat-highlight">Patients Cared For</span>
+              <span className="trust-stat-highlight">{isAr ? "مريض تمت رعايتهم" : "Patients Cared For"}</span>
               <a
                 href={googleMapsSearchUrl("Riyadh, Saudi Arabia")}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="trust-stat-label"
               >
-                Across Riyadh Districts
+                {isAr ? "في مختلف أحياء الرياض" : "Across Riyadh Districts"}
               </a>
             </div>
           </div>
@@ -248,8 +252,8 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
           <div className="trust-stat-item">
             <span className="trust-stat-number">100%</span>
             <div className="trust-stat-meta">
-              <span className="trust-stat-highlight">Written Estimates</span>
-              <span className="trust-stat-label">Before Any Procedure Starts</span>
+              <span className="trust-stat-highlight">{isAr ? "تقديرات مكتوبة" : "Written Estimates"}</span>
+              <span className="trust-stat-label">{isAr ? "قبل بدء أي إجراء" : "Before Any Procedure Starts"}</span>
             </div>
           </div>
           <div className="trust-divider" aria-hidden="true" />
@@ -259,7 +263,7 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
               className="button button-primary trust-share-btn"
               type="button"
             >
-              Share your story +
+              {isAr ? "شارك قصتك +" : "Share your story +"}
             </button>
           </div>
         </div>
@@ -269,17 +273,27 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
       <section className="testimonials-section section-wrap" aria-labelledby="testimonials-title">
         <div className="section-intro">
           <div>
-            <p className="section-label">Patient Voices</p>
-            <h2 id="testimonials-title">Experiences shared by our community.</h2>
+            <p className="section-label">{isAr ? "أصوات المرضى" : "Patient Voices"}</p>
+            <h2 id="testimonials-title">{isAr ? "تجارب يشاركها مجتمعنا." : "Experiences shared by our community."}</h2>
           </div>
           <p className="section-description">
-            Filter by specialty to see how patients experienced treatments from gentle paediatric visits to smile restorations.
+            {isAr
+              ? "صفِّ حسب التخصص لترى كيف عاش المرضى تجربتهم من زيارات الأطفال اللطيفة إلى ترميم الابتسامة."
+              : "Filter by specialty to see how patients experienced treatments from gentle paediatric visits to smile restorations."}
           </p>
         </div>
 
         {/* Category Pills Bar */}
-        <div className="testimonial-filter-bar" role="tablist" aria-label="Filter testimonials by specialty">
-          {categories.map((cat) => (
+        <div className="testimonial-filter-bar" role="tablist" aria-label={isAr ? "تصفية الشهادات حسب التخصص" : "Filter testimonials by specialty"}>
+          {categories.map((cat) => {
+            const arCatLabels: Record<string, string> = {
+              all: "جميع التجارب",
+              general: "طب الأسنان العام",
+              pediatric: "رعاية الأطفال",
+              restorative: "الترميم",
+              cosmetic: "تجميل الابتسامة",
+            };
+            return (
             <button
               key={cat.id}
               role="tab"
@@ -288,14 +302,15 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
               onClick={() => setSelectedCategory(cat.id)}
               type="button"
             >
-              <span>{cat.label}</span>
+              <span>{isAr ? arCatLabels[cat.id] ?? cat.label : cat.label}</span>
               <span className="filter-pill-count">
                 {cat.id === "all"
                   ? testimonials.length
                   : testimonials.filter((t) => t.category === cat.id).length}
               </span>
             </button>
-          ))}
+          );
+          })}
         </div>
 
         {/* Cards Grid */}
@@ -324,11 +339,11 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
                   <div className="patient-name-row">
                     <strong>{t.name}</strong>
                     {t.verified && (
-                      <span className="verified-badge" title="Verified Treatment">
+                      <span className="verified-badge" title={isAr ? "علاج موثق" : "Verified Treatment"}>
                         <svg viewBox="0 0 16 16" fill="currentColor" className="verified-check" aria-hidden="true">
                           <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0Zm-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z" />
                         </svg>
-                        Verified
+                        {isAr ? "موثق" : "Verified"}
                       </span>
                     )}
                   </div>
@@ -358,7 +373,7 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
 
               <div className="testimonial-footer-meta">
                 <div className="doctor-tag">
-                  <span className="doctor-tag-label">Care by:</span>
+                  <span className="doctor-tag-label">{isAr ? "بإشراف:" : "Care by:"}</span>
                   <span className="doctor-tag-name">{t.doctorSeen}</span>
                 </div>
               </div>
@@ -371,38 +386,38 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
           <div className="guide-header">
             <div className="guide-badge">
               <span className="guide-dot" aria-hidden="true" />
-              First Time at Northline?
+              {isAr ? "أول زيارة لك في نورث لاين؟" : "First Time at Northline?"}
             </div>
-            <h3>What your journey looks like with us</h3>
-            <p>We believe peace of mind comes from knowing each step before sitting in the chair.</p>
+            <h3>{isAr ? "كيف تبدو رحلتك معنا" : "What your journey looks like with us"}</h3>
+            <p>{isAr ? "نؤمن بأن راحة البال تبدأ بمعرفة كل خطوة قبل الجلوس على كرسي العلاج." : "We believe peace of mind comes from knowing each step before sitting in the chair."}</p>
           </div>
 
           <div className="guide-steps-grid">
             <div className="guide-step">
               <span className="guide-step-num">01</span>
-              <h4>Listen & Consultation</h4>
-              <p>We review your dental history, primary concerns, and comfort preferences without rushing.</p>
+              <h4>{isAr ? "الاستماع والاستشارة" : "Listen & Consultation"}</h4>
+              <p>{isAr ? "نراجع تاريخك الطبي ومخاوفك الأساسية وتفضيلات راحتك دون استعجال." : "We review your dental history, primary concerns, and comfort preferences without rushing."}</p>
             </div>
             <div className="guide-step">
               <span className="guide-step-num">02</span>
-              <h4>Visual Diagnostics</h4>
-              <p>High-resolution imaging so you can see exactly what the dentist sees on chairside displays.</p>
+              <h4>{isAr ? "التشخيص البصري" : "Visual Diagnostics"}</h4>
+              <p>{isAr ? "تصوير عالي الدقة لتشاهد تماماً ما يراه الطبيب على الشاشات بجانب الكرسي." : "High-resolution imaging so you can see exactly what the dentist sees on chairside displays."}</p>
             </div>
             <div className="guide-step">
               <span className="guide-step-num">03</span>
-              <h4>Transparent Quote</h4>
-              <p>Receive clear treatment choices and written pricing estimates before any procedure begins.</p>
+              <h4>{isAr ? "عرض سعر شفاف" : "Transparent Quote"}</h4>
+              <p>{isAr ? "تحصل على خيارات علاج واضحة وتقديرات أسعار مكتوبة قبل بدء أي إجراء." : "Receive clear treatment choices and written pricing estimates before any procedure begins."}</p>
             </div>
             <div className="guide-step">
               <span className="guide-step-num">04</span>
-              <h4>Gentle Treatment</h4>
-              <p>Modern techniques focused on preservation, comfort, and ongoing preventative care.</p>
+              <h4>{isAr ? "علاج لطيف" : "Gentle Treatment"}</h4>
+              <p>{isAr ? "تقنيات حديثة تركز على الحفاظ على الأسنان والراحة والرعاية الوقائية المستمرة." : "Modern techniques focused on preservation, comfort, and ongoing preventative care."}</p>
             </div>
           </div>
 
           <div className="guide-footer-action">
             <Link href="/contact" className="button button-primary">
-              Schedule your first visit →
+              {isAr ? "احجز زيارتك الأولى ←" : "Schedule your first visit →"}
             </Link>
           </div>
         </div>
@@ -413,12 +428,12 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="share-title">
           <div className="modal-card">
             <div className="modal-header">
-              <h3 id="share-title">Share Your Clinic Experience</h3>
+              <h3 id="share-title">{isAr ? "شارك تجربتك في العيادة" : "Share Your Clinic Experience"}</h3>
               <button
                 type="button"
                 className="modal-close-btn"
                 onClick={closeShareModal}
-                aria-label="Close dialog"
+                aria-label={isAr ? "إغلاق النافذة" : "Close dialog"}
               >
                 ✕
               </button>
@@ -427,9 +442,11 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
             {messagePrepared ? (
               <div className="modal-success">
                 <span className="success-icon" aria-hidden="true">✓</span>
-                <h4>Your message is ready in WhatsApp</h4>
+                <h4>{isAr ? "رسالتك جاهزة في واتساب" : "Your message is ready in WhatsApp"}</h4>
                 <p>
-                  Review the message and tap Send in WhatsApp to share your story with the clinic. Our team reviews submissions before publishing.
+                  {isAr
+                    ? "راجع الرسالة واضغط إرسال في واتساب لمشاركة قصتك مع العيادة. يراجع فريقنا المشاركات قبل النشر."
+                    : "Review the message and tap Send in WhatsApp to share your story with the clinic. Our team reviews submissions before publishing."}
                 </p>
                 <div className="modal-actions modal-success-actions">
                   {whatsAppFallbackUrl && (
@@ -439,7 +456,7 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Open WhatsApp to send your story
+                      {isAr ? "افتح واتساب لإرسال قصتك" : "Open WhatsApp to send your story"}
                     </a>
                   )}
                   <button
@@ -447,28 +464,30 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
                     className={`button ${whatsAppFallbackUrl ? "button-secondary" : "button-primary"}`}
                     onClick={closeShareModal}
                   >
-                    {whatsAppFallbackUrl ? "Close" : "Done"}
+                    {whatsAppFallbackUrl ? (isAr ? "إغلاق" : "Close") : (isAr ? "تم" : "Done")}
                   </button>
                 </div>
               </div>
             ) : (
               <form onSubmit={handleShareSubmit} className="modal-form">
                 <p className="modal-desc">
-                  Your story is not sent automatically. Submitting opens WhatsApp with your contact details and story ready for you to review.
+                  {isAr
+                    ? "لن يتم إرسال قصتك تلقائياً. سيفتح الإرسال تطبيق واتساب مع بياناتك وقصتك جاهزة للمراجعة."
+                    : "Your story is not sent automatically. Submitting opens WhatsApp with your contact details and story ready for you to review."}
                 </p>
                 <div className="field">
-                  <label htmlFor="fb-name">Your Full Name</label>
-                  <input id="fb-name" name="name" type="text" placeholder="e.g. Sara Al-Hassan" autoComplete="name" required />
+                  <label htmlFor="fb-name">{isAr ? "الاسم الكامل" : "Your Full Name"}</label>
+                  <input id="fb-name" name="name" type="text" placeholder={isAr ? "مثال: سارة الحسن" : "e.g. Sara Al-Hassan"} autoComplete="name" required />
                 </div>
                 <div className="field">
-                  <label htmlFor="fb-phone">Your Phone Number (include country code)</label>
+                  <label htmlFor="fb-phone">{isAr ? "رقم الهاتف (شاملاً رمز الدولة)" : "Your Phone Number (include country code)"}</label>
                   <input
                     id="fb-phone"
                     name="phone"
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
-                    placeholder="Include country code"
+                    placeholder={isAr ? "أدخل رمز الدولة" : "Include country code"}
                     maxLength={32}
                     aria-invalid={phoneError ? true : undefined}
                     aria-describedby={phoneError ? "fb-phone-error" : undefined}
@@ -478,11 +497,11 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
                   {phoneError && <p id="fb-phone-error" className="share-phone-error" role="alert">{phoneError}</p>}
                 </div>
                 <div className="field">
-                  <label htmlFor="fb-treatment">Treatment or Service</label>
-                  <input id="fb-treatment" name="treatment" type="text" placeholder="e.g. Preventative Teeth Cleaning" required />
+                  <label htmlFor="fb-treatment">{isAr ? "العلاج أو الخدمة" : "Treatment or Service"}</label>
+                  <input id="fb-treatment" name="treatment" type="text" placeholder={isAr ? "مثال: تنظيف الأسنان الوقائي" : "e.g. Preventative Teeth Cleaning"} required />
                 </div>
                 <fieldset className="feedback-rating">
-                  <legend>Your rating</legend>
+                  <legend>{isAr ? "تقييمك" : "Your rating"}</legend>
                   <div className="feedback-rating-options">
                     {[1, 2, 3, 4, 5].map((value) => (
                       <label
@@ -507,13 +526,15 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
                     ))}
                   </div>
                   <p id="feedback-rating-value" className="feedback-rating-value" aria-live="polite">
-                    {rating ? `${rating} out of 5 stars selected` : "Choose from 1 to 5 stars"}
+                    {rating
+                      ? isAr ? `تم اختيار ${rating} من 5 نجوم` : `${rating} out of 5 stars selected`
+                      : isAr ? "اختر من 1 إلى 5 نجوم" : "Choose from 1 to 5 stars"}
                   </p>
                   {ratingError && <p id="feedback-rating-error" className="feedback-rating-error" role="alert">{ratingError}</p>}
                 </fieldset>
                 <div className="field">
-                  <label htmlFor="fb-quote">Your Experience</label>
-                  <textarea id="fb-quote" name="story" rows={4} placeholder="How was the communication, comfort, and transparency?" required />
+                  <label htmlFor="fb-quote">{isAr ? "تجربتك" : "Your Experience"}</label>
+                  <textarea id="fb-quote" name="story" rows={4} placeholder={isAr ? "كيف كان التواصل والراحة والوضوح؟" : "How was the communication, comfort, and transparency?"} required />
                 </div>
                 <div className="modal-actions">
                   <button
@@ -521,10 +542,10 @@ export default function Testimonials({ clinicPhone }: { clinicPhone: string }) {
                     className="button button-outline"
                     onClick={closeShareModal}
                   >
-                    Cancel
+                    {isAr ? "إلغاء" : "Cancel"}
                   </button>
                   <button type="submit" className="button button-primary">
-                    Continue to WhatsApp
+                    {isAr ? "المتابعة إلى واتساب" : "Continue to WhatsApp"}
                   </button>
                 </div>
               </form>

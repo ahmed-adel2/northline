@@ -5,6 +5,7 @@ import "@/app/home.css";
 import { PageHeroVisual } from "@/components/public/page-hero-visual";
 import { useScrollEdge } from "@/lib/use-scroll-edge";
 import Link from "next/link";
+import { usePublicLocale } from "@/components/public/public-locale-provider";
 
 interface PriceItem {
   id: string;
@@ -167,10 +168,41 @@ const filterTabs = [
 ];
 
 export default function Pricelist() {
+  const { isAr } = usePublicLocale();
   const [activeTab, setActiveTab] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
-  const filteredItems = priceItems.filter((item) => {
+  const localizedTabs = isAr
+    ? [
+        { id: "all", label: "كل الإجراءات" },
+        { id: "diagnostic", label: "الفحص والتشخيص" },
+        { id: "preventive", label: "الرعاية الوقائية" },
+        { id: "restorative", label: "الترميم" },
+        { id: "cosmetic", label: "التجميل" },
+        { id: "emergency", label: "الطوارئ" },
+      ]
+    : filterTabs;
+
+  const arPriceMap: Record<string, { category: string; item: string; description: string; duration: string; includes: string }> = {
+    p1: { category: "الفحص والتشخيص", item: "استشارة شاملة للمريض الجديد", description: "مراجعة مفصلة للتاريخ الطبي، فحص شامل للفم، وخطة علاج مكتوبة.", duration: "30 دقيقة", includes: "صور داخل الفم وتفصيل الاستشارة" },
+    p2: { category: "الفحص والتشخيص", item: "فحص دوري روتيني", description: "تقييم دوري لصحة اللثة والحشوات وتآكل المينا المبكر.", duration: "20 دقيقة", includes: "تقييم سريري وإرشادات العناية" },
+    p3: { category: "الفحص والتشخيص", item: "أشعة رقمية للأسنان", description: "تصوير رقمي منخفض الإشعاع عالي الدقة لتشخيص الجذور وما بين الأسنان.", duration: "5 دقائق", includes: "مراجعة على الشاشة ونسخة رقمية" },
+    p4: { category: "الرعاية الوقائية", item: "تنظيف وتلميع الأسنان وإزالة الجير", description: "إزالة الجير بالموجات فوق الصوتية وتلميع وتنظيف بالهواء.", duration: "40 دقيقة", includes: "إزالة التصبغات وحماية بالفلورايد" },
+    p5: { category: "الرعاية الوقائية", item: "علاج عميق للثة", description: "تنظيف عميق تحت اللثة لعلاج التهابات اللثة والجيوب اللثوية.", duration: "45 دقيقة", includes: "تخدير موضعي وجل مهدئ للثة" },
+    p6: { category: "الترميم", item: "حشو تجميلي بلون السن", description: "حشو كمبوزيت عالي المتانة مطابق للون السن الطبيعي.", duration: "45 دقيقة", includes: "عزل مطاطي وتلميع نهائي" },
+    p7: { category: "الترميم", item: "علاج جذور الأسنان (سحب العصب)", description: "تطهير وحشو قنوات الجذر بأدوات دوارة حديثة للحفاظ على السن.", duration: "60 دقيقة", includes: "أشعة رقمية وحشو مؤقت" },
+    p8: { category: "الترميم", item: "تاج زيركون كامل", description: "تاج خزفي عالي القوة والجمال مصمم رقمياً.", duration: "زيارتان", includes: "تاج مؤقت وضمان مختبر 5 سنوات" },
+    p9: { category: "التجميل", item: "تبييض الأسنان بالليزر في العيادة", description: "تبييض آمن على المينا لتفتيح لون الأسنان عدة درجات في جلسة واحدة.", duration: "60 دقيقة", includes: "حماية اللثة وجل لتقليل الحساسية" },
+    p10: { category: "التجميل", item: "عدسات الفينير الخزفية (للسن الواحد)", description: "عدسات خزفية رقيقة مصنوعة يدوياً لتناسق الابتسامة.", duration: "زيارتان", includes: "تصميم رقمي للابتسامة ومعاينة تجريبية" },
+    p11: { category: "الطوارئ", item: "فحص طارئ وتخفيف الألم", description: "تقييم فوري وتسكين للألم الحاد أو الكسور أو التورم.", duration: "30 دقيقة", includes: "أشعة تشخيصية وضماد مهدئ" },
+    p12: { category: "الطوارئ", item: "خلع سن بسيط", description: "خلع لطيف تحت تخدير موضعي كامل مع إرشادات التعافي.", duration: "30 دقيقة", includes: "متابعة بعد الإجراء" },
+  };
+
+  const localizedPriceItems = isAr
+    ? priceItems.map((p) => (arPriceMap[p.id] ? { ...p, ...arPriceMap[p.id] } : p))
+    : priceItems;
+
+  const filteredItems = localizedPriceItems.filter((item) => {
     const matchesTab = activeTab === "all" || item.categoryId === activeTab;
     const matchesSearch =
       searchQuery.trim() === "" ||
@@ -187,18 +219,20 @@ export default function Pricelist() {
       <section className="page-hero" aria-labelledby="page-title">
         <div className="page-hero-copy">
           <p className="hero-location">
-            <span aria-hidden="true" /> Published Transparency
+            <span aria-hidden="true" /> {isAr ? "شفافية معلنة" : "Published Transparency"}
           </p>
-          <h1 id="page-title">Transparent pricing, published clearly.</h1>
+          <h1 id="page-title">{isAr ? "أسعار شفافة، معلنة بوضوح." : "Transparent pricing, published clearly."}</h1>
           <p className="hero-description">
-            We believe you deserve total clarity regarding your oral health investments. Every treatment is quoted in writing before clinical procedures commence.
+            {isAr
+              ? "نؤمن بأنك تستحق وضوحاً كاملاً بشأن تكاليف رعاية فمك. يُقدَّم كل علاج بعرض سعر مكتوب قبل بدء الإجراءات السريرية."
+              : "We believe you deserve total clarity regarding your oral health investments. Every treatment is quoted in writing before clinical procedures commence."}
           </p>
         </div>
         <PageHeroVisual src="/images/hero-pricelist.jpg" />
       </section>
 
       {/* Pricing Guarantees Banner */}
-      <section className="pricing-guarantees-strip" aria-label="Our Pricing Commitments">
+      <section className="pricing-guarantees-strip" aria-label={isAr ? "التزاماتنا بالأسعار" : "Our Pricing Commitments"}>
         <div className="guarantees-grid">
           <div className="guarantee-card">
             <div className="guarantee-icon-wrap" aria-hidden="true">
@@ -207,8 +241,8 @@ export default function Pricelist() {
               </svg>
             </div>
             <div className="guarantee-copy">
-              <strong>Itemized Written Quotes</strong>
-              <span>No unexpected surprises on your invoice</span>
+              <strong>{isAr ? "عروض أسعار مكتوبة ومفصّلة" : "Itemized Written Quotes"}</strong>
+              <span>{isAr ? "لا مفاجآت غير متوقعة في فاتورتك" : "No unexpected surprises on your invoice"}</span>
             </div>
           </div>
 
@@ -219,8 +253,8 @@ export default function Pricelist() {
               </svg>
             </div>
             <div className="guarantee-copy">
-              <strong>VAT & Fee Breakdown</strong>
-              <span>Standard 14% VAT detailed clearly</span>
+              <strong>{isAr ? "تفصيل الضريبة والرسوم" : "VAT & Fee Breakdown"}</strong>
+              <span>{isAr ? "توضيح ضريبة القيمة المضافة 14% بشفافية" : "Standard 14% VAT detailed clearly"}</span>
             </div>
           </div>
 
@@ -231,8 +265,8 @@ export default function Pricelist() {
               </svg>
             </div>
             <div className="guarantee-copy">
-              <strong>Transparent Timelines</strong>
-              <span>Estimated chair time per clinical step</span>
+              <strong>{isAr ? "مدد زمنية واضحة" : "Transparent Timelines"}</strong>
+              <span>{isAr ? "الوقت التقديري لكل خطوة علاجية" : "Estimated chair time per clinical step"}</span>
             </div>
           </div>
         </div>
@@ -242,8 +276,8 @@ export default function Pricelist() {
       <section className="pricelist-section section-wrap" aria-labelledby="pricelist-title">
         <div className="section-intro">
           <div>
-            <p className="section-label">Price List</p>
-            <h2 id="pricelist-title">Published clinical fees.</h2>
+            <p className="section-label">{isAr ? "قائمة الأسعار" : "Price List"}</p>
+            <h2 id="pricelist-title">{isAr ? "الرسوم السريرية المعلنة." : "Published clinical fees."}</h2>
           </div>
         </div>
 
@@ -253,8 +287,8 @@ export default function Pricelist() {
             <span className="search-icon" aria-hidden="true">🔍</span>
             <input
               type="search"
-              aria-label="Search treatments or categories"
-              placeholder="Search by procedure name (e.g. Zirconia, Scaling, Filling)..."
+              aria-label={isAr ? "ابحث في العلاجات أو الفئات" : "Search treatments or categories"}
+              placeholder={isAr ? "ابحث باسم الإجراء (مثل: زيركون، تنظيف، حشو)..." : "Search by procedure name (e.g. Zirconia, Scaling, Filling)..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pricelist-search-input"
@@ -264,15 +298,15 @@ export default function Pricelist() {
                 type="button"
                 onClick={() => setSearchQuery("")}
                 className="clear-search-btn"
-                aria-label="Clear search input"
+                aria-label={isAr ? "مسح البحث" : "Clear search input"}
               >
                 ✕
               </button>
             )}
           </div>
 
-          <div className="pricelist-tab-pills" role="tablist" aria-label="Filter prices by treatment department">
-            {filterTabs.map((tab) => (
+          <div className="pricelist-tab-pills" role="tablist" aria-label={isAr ? "تصفية الأسعار حسب القسم" : "Filter prices by treatment department"}>
+            {localizedTabs.map((tab) => (
               <button
                 key={tab.id}
                 role="tab"
@@ -302,17 +336,17 @@ export default function Pricelist() {
             <table className="price-table" aria-labelledby="pricelist-title">
               <thead>
                 <tr>
-                  <th scope="col" className="col-procedure">Procedure & Details</th>
-                  <th scope="col" className="col-duration numeric">Duration</th>
-                  <th scope="col" className="col-price numeric">Standard Fee</th>
-                  <th scope="col" className="col-action">Action</th>
+                  <th scope="col" className="col-procedure">{isAr ? "الإجراء والتفاصيل" : "Procedure & Details"}</th>
+                  <th scope="col" className="col-duration numeric">{isAr ? "المدة" : "Duration"}</th>
+                  <th scope="col" className="col-price numeric">{isAr ? "الرسوم القياسية" : "Standard Fee"}</th>
+                  <th scope="col" className="col-action">{isAr ? "إجراء" : "Action"}</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredItems.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="empty-price-state">
-                      <p>No procedures found matching &ldquo;{searchQuery}&rdquo;</p>
+                      <p>{isAr ? `لا توجد إجراءات مطابقة لـ "${searchQuery}"` : `No procedures found matching “${searchQuery}”`}</p>
                       <button
                         type="button"
                         onClick={() => {
@@ -321,7 +355,7 @@ export default function Pricelist() {
                         }}
                         className="button button-outline"
                       >
-                        Reset filters
+                        {isAr ? "إعادة ضبط الفلاتر" : "Reset filters"}
                       </button>
                     </td>
                   </tr>
@@ -332,13 +366,13 @@ export default function Pricelist() {
                         <div className="procedure-meta">
                           <span className="price-category-badge">{item.category}</span>
                           {item.popular && (
-                            <span className="popular-tag">Commonly Requested</span>
+                            <span className="popular-tag">{isAr ? "الأكثر طلباً" : "Commonly Requested"}</span>
                           )}
                         </div>
                         <strong className="price-item-title">{item.item}</strong>
                         <p className="price-item-desc">{item.description}</p>
                         <span className="price-item-includes">
-                          <span className="check-dot" aria-hidden="true">✓</span> Includes: {item.includes}
+                          <span className="check-dot" aria-hidden="true">✓</span> {isAr ? "يشمل:" : "Includes:"} {item.includes}
                         </span>
                       </td>
 
@@ -348,16 +382,16 @@ export default function Pricelist() {
 
                       <td className="numeric col-price">
                         <span className="price-amount">{item.price}</span>
-                        <span className="price-vat-sub">+14% VAT applicable</span>
+                        <span className="price-vat-sub">{isAr ? "+14% ضريبة قيمة مضافة" : "+14% VAT applicable"}</span>
                       </td>
 
                       <td className="col-action">
                         <Link
                           href={`/contact?service=${encodeURIComponent(item.item)}`}
                           className="button button-outline table-book-btn"
-                          aria-label={`Book appointment for ${item.item}`}
+                          aria-label={isAr ? `احجز موعداً لـ ${item.item}` : `Book appointment for ${item.item}`}
                         >
-                          Book →
+                          {isAr ? "احجز ←" : "Book →"}
                         </Link>
                       </td>
                     </tr>
@@ -371,11 +405,14 @@ export default function Pricelist() {
             <div className="price-note-group">
               <span className="note-star" aria-hidden="true">ℹ</span>
               <p className="price-note">
-                <strong>Medical Notice:</strong> The prices listed are standard clinical estimates. Exact treatment fees depend on individual anatomical complexity, which is determined following physical examination and digital radiograph review.
+                <strong>{isAr ? "ملاحظة طبية:" : "Medical Notice:"}</strong>{" "}
+                {isAr
+                  ? "الأسعار المدرجة هي تقديرات سريرية قياسية. تعتمد التكلفة الدقيقة للعلاج على الحالة الفردية بعد الفحص السريري والأشعة."
+                  : "The prices listed are standard clinical estimates. Exact treatment fees depend on individual anatomical complexity, which is determined following physical examination and digital radiograph review."}
               </p>
             </div>
             <Link href="/contact" className="button button-primary">
-              Book consultation with written quote →
+              {isAr ? "احجز استشارة مع عرض سعر مكتوب ←" : "Book consultation with written quote →"}
             </Link>
           </div>
         </div>
@@ -383,8 +420,8 @@ export default function Pricelist() {
         {/* Insurance & Payment Options Strip */}
         <div className="payment-options-box">
           <div className="payment-options-header">
-            <h3>Accepted Payment & Direct Billing</h3>
-            <p>Flexible ways to take care of your smile without administrative delays.</p>
+            <h3>{isAr ? "وسائل الدفع المقبولة والفوترة المباشرة" : "Accepted Payment & Direct Billing"}</h3>
+            <p>{isAr ? "طرق مرنة للعناية بابتسامتك دون تأخير إداري." : "Flexible ways to take care of your smile without administrative delays."}</p>
           </div>
           <div className="payment-badges-row">
             <span className="payment-chip">
@@ -394,7 +431,7 @@ export default function Pricelist() {
                 <rect x="3" y="9" width="5" height="3.5" rx="0.75" fill="#FBBF24" />
                 <rect x="14" y="10" width="6" height="1.5" rx="0.75" fill="#CCFBF1" />
               </svg>
-              Debit Card
+              {isAr ? "بطاقة خصم مباشر" : "Debit Card"}
             </span>
             <span className="payment-chip">
               <svg width="56" height="20" viewBox="0 0 56 18" fill="none" aria-hidden="true">
@@ -460,7 +497,7 @@ export default function Pricelist() {
                   fill="#FFFFFF"
                 />
               </svg>
-              Direct Insurance Reimbursement Invoicing
+              {isAr ? "فوترة مباشرة لاسترداد التأمين" : "Direct Insurance Reimbursement Invoicing"}
             </span>
             <span className="payment-chip">
               <svg width="22" height="22" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -472,7 +509,7 @@ export default function Pricelist() {
                 <circle cx="6.5" cy="14.5" r="1.2" fill="#BAE6FD" />
                 <circle cx="10" cy="14.5" r="1.2" fill="#BAE6FD" />
               </svg>
-              0% 4-Month Installment Options
+              {isAr ? "خيارات تقسيط 4 أشهر بدون فوائد (0%)" : "0% 4-Month Installment Options"}
             </span>
           </div>
         </div>

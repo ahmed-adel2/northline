@@ -2109,7 +2109,7 @@
 }
 
 .history-export-count {
-  margin: 0;
+  margin: 5px 0 0 20px;
   color: var(--clinic-muted);
   font-size: 0.82rem;
 }

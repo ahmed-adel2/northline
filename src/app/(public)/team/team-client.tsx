@@ -5,6 +5,7 @@ import Link from "next/link";
 import "@/app/home.css";
 import { PageHeroVisual } from "@/components/public/page-hero-visual";
 import { ArrowUpRight } from "@/components/icons";
+import { usePublicLocale } from "@/components/public/public-locale-provider";
 
 interface PublicDoctor {
   id: string;
@@ -21,9 +22,10 @@ interface PublicDoctor {
 }
 
 export function TeamClient({ doctors }: { doctors: PublicDoctor[] }) {
+  const { isAr } = usePublicLocale();
   const [selectedDept, setSelectedDept] = useState<string>("all");
   const teamFilterTabs = [
-    { id: "all", label: "All Clinicians" },
+    { id: "all", label: isAr ? "جميع الأطباء" : "All Clinicians" },
     ...Array.from(new Set(doctors.flatMap((doctor) => doctor.specialty ? [doctor.specialty] : [])))
       .map((specialty) => ({ id: `specialty:${specialty}`, label: specialty })),
   ];
@@ -37,38 +39,40 @@ export function TeamClient({ doctors }: { doctors: PublicDoctor[] }) {
       <section className="page-hero" aria-labelledby="page-title">
         <div className="page-hero-copy">
           <p className="hero-location">
-            <span aria-hidden="true" /> Clinical Excellence
+            <span aria-hidden="true" /> {isAr ? "التميز السريري" : "Clinical Excellence"}
           </p>
-          <h1 id="page-title">Meet the people behind your care.</h1>
+          <h1 id="page-title">{isAr ? "تعرّف على الفريق خلف رعايتك." : "Meet the people behind your care."}</h1>
           <p className="hero-description">
-            A cohesive multidisciplinary dental team dedicated to evidence-based practice, patient comfort, and total clarity at every chairside step.
+            {isAr
+              ? "فريق طب أسنان متكامل متعدد التخصصات مكرّس للممارسة المبنية على الأدلة وراحة المريض والوضوح الكامل في كل خطوة."
+              : "A cohesive multidisciplinary dental team dedicated to evidence-based practice, patient comfort, and total clarity at every chairside step."}
           </p>
         </div>
         <PageHeroVisual src="/images/hero-team.jpg" />
       </section>
 
       {/* Clinical Values & Credential Strip */}
-      <section className="team-values-strip" aria-label="Clinical Standards">
+      <section className="team-values-strip" aria-label={isAr ? "المعايير السريرية" : "Clinical Standards"}>
         <div className="values-grid">
           <div className="value-card">
             <span className="value-icon" aria-hidden="true">★</span>
             <div className="value-copy">
-              <strong>Verified Medical Board Licenses</strong>
-              <span>Saudi Commission for Health Specialties (SCFHS) registered</span>
+              <strong>{isAr ? "تراخيص طبية معتمدة" : "Verified Medical Board Licenses"}</strong>
+              <span>{isAr ? "مسجلون في الهيئة السعودية للتخصصات الصحية (SCFHS)" : "Saudi Commission for Health Specialties (SCFHS) registered"}</span>
             </div>
           </div>
           <div className="value-card">
             <span className="value-icon" aria-hidden="true">♥</span>
             <div className="value-copy">
-              <strong>Continuous Medical Education</strong>
-              <span>50+ hours annual advanced clinical training per doctor</span>
+              <strong>{isAr ? "التعليم الطبي المستمر" : "Continuous Medical Education"}</strong>
+              <span>{isAr ? "أكثر من 50 ساعة تدريب سريري متقدم سنوياً لكل طبيب" : "50+ hours annual advanced clinical training per doctor"}</span>
             </div>
           </div>
           <div className="value-card">
             <span className="value-icon" aria-hidden="true">✦</span>
             <div className="value-copy">
-              <strong>Dedicated Patient Advocates</strong>
-              <span>Multilingual team supporting Arabic, English & French</span>
+              <strong>{isAr ? "رعاية مخصصة للمرضى" : "Dedicated Patient Advocates"}</strong>
+              <span>{isAr ? "فريق متعدد اللغات يدعم العربية والإنجليزية والفرنسية" : "Multilingual team supporting Arabic, English & French"}</span>
             </div>
           </div>
         </div>
@@ -77,16 +81,18 @@ export function TeamClient({ doctors }: { doctors: PublicDoctor[] }) {
       <section className="team-section section-wrap animate-fade-in-up delay-300" aria-labelledby="team-title">
         <div className="section-intro">
           <div>
-            <p className="section-label">Our clinicians</p>
-            <h2 id="team-title">Care built around you.</h2>
+            <p className="section-label">{isAr ? "أطباؤنا" : "Our clinicians"}</p>
+            <h2 id="team-title">{isAr ? "رعاية مصممة حولك." : "Care built around you."}</h2>
           </div>
           <p className="section-description">
-            Filter our clinicians by medical discipline to discover their credentials, focus areas, and clinical philosophy.
+            {isAr
+              ? "صفِّ أطباءنا حسب التخصص الطبي لاكتشاف مؤهلاتهم ومجالات تركيزهم وفلسفتهم السريرية."
+              : "Filter our clinicians by medical discipline to discover their credentials, focus areas, and clinical philosophy."}
           </p>
         </div>
 
         {/* Filter Pills */}
-        <div className="team-filter-bar" role="tablist" aria-label="Filter clinical team">
+        <div className="team-filter-bar" role="tablist" aria-label={isAr ? "تصفية الفريق الطبي" : "Filter clinical team"}>
           {teamFilterTabs.map((tab) => (
             <button
               key={tab.id}
@@ -109,7 +115,7 @@ export function TeamClient({ doctors }: { doctors: PublicDoctor[] }) {
         {/* Team Grid */}
         <div className="team-grid">
           {filteredMembers.length === 0 && (
-            <p className="section-description">No active clinicians are currently listed.</p>
+            <p className="section-description">{isAr ? "لا يوجد أطباء نشطون مدرجون حالياً." : "No active clinicians are currently listed."}</p>
           )}
           {filteredMembers.map((member) => {
             const accentColor = member.color || "var(--clinic-teal)";
@@ -175,7 +181,7 @@ export function TeamClient({ doctors }: { doctors: PublicDoctor[] }) {
 
                 {member.languages.length > 0 && (
                   <div className="team-languages">
-                    <span className="lang-label">Languages:</span>
+                    <span className="lang-label">{isAr ? "اللغات:" : "Languages:"}</span>
                     <div className="lang-tags">
                       {member.languages.map((lang) => (
                         <span key={lang} className="lang-tag">{lang}</span>
@@ -186,7 +192,7 @@ export function TeamClient({ doctors }: { doctors: PublicDoctor[] }) {
 
                 {member.qualifications.length > 0 && (
                   <div className="team-qualifications">
-                    <h4 className="qualifications-heading">Credentials & Education</h4>
+                    <h4 className="qualifications-heading">{isAr ? "المؤهلات والتعليم" : "Credentials & Education"}</h4>
                     <ul>
                       {member.qualifications.map((qualification) => (
                         <li key={qualification}>
@@ -203,7 +209,10 @@ export function TeamClient({ doctors }: { doctors: PublicDoctor[] }) {
                     href={`/contact?doctor=${encodeURIComponent(member.fullName)}`}
                     className="button button-primary team-book-btn"
                   >
-                    Book with Dr. {member.fullName.replace(/^Dr\.\s*/i, "").split(/\s+/)[0]} <ArrowUpRight strokeWidth={1.8} />
+                    {isAr
+                      ? `احجز مع د. ${member.fullName.replace(/^Dr\.\s*/i, "").split(/\s+/)[0]}`
+                      : `Book with Dr. ${member.fullName.replace(/^Dr\.\s*/i, "").split(/\s+/)[0]}`}{" "}
+                    <ArrowUpRight strokeWidth={1.8} />
                   </Link>
                 </div>
               </div>

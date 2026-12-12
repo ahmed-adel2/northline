@@ -174,7 +174,7 @@ export async function updateAppointment(id: string, _: FormState, f: FormData): 
   await logAudit(s, { action: rescheduled ? "reschedule" : "update", entity: "appointment", entityId: id, before, after });
   revalidatePath("/calendar");
   revalidatePath("/contact");
-  if (rescheduled) revalidatePath("/loyalty-points");
+  if (rescheduled) revalidatePath("/account");
   redirect(`/calendar?d=${v.apptDate}`);
 }
 
@@ -194,7 +194,7 @@ export async function setAppointmentStatus(id: string, status: string) {
       `Your appointment on ${fmtDate(before.apptDate)} at ${fmtTime(before.startTime)} has been cancelled by the clinic. Please contact reception to rebook.`,
       true,
     );
-    revalidatePath("/loyalty-points");
+    revalidatePath("/account");
   }
   await logAudit(s, { action: `status:${status}`, entity: "appointment", entityId: id, before: { status: before.status }, after: { status } });
   revalidatePath("/calendar");

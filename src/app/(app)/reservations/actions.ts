@@ -59,7 +59,7 @@ export async function declineAppointmentReservation(
   });
   revalidatePath("/reservations");
   revalidatePath("/contact");
-  revalidatePath("/loyalty-points");
+  revalidatePath("/account");
   return { ok: true };
 }
 
@@ -127,6 +127,6 @@ export async function resolveCancellationRequest(
   revalidatePath("/calendar");
   revalidatePath("/contact");
   revalidatePath("/dashboard");
-  revalidatePath("/loyalty-points");
+  revalidatePath("/account");
   return { ok: true };
 }

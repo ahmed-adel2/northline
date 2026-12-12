@@ -250,7 +250,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
             <div>
               <h2>Public website</h2>
               <p style={{ margin: "0.2rem 0 0", fontSize: "0.82rem", color: "var(--clinic-muted)" }}>
-                Control public Pricelist visibility and patient loyalty access.
+                Control public Pricelist visibility and loyalty points visibility.
               </p>
             </div>
           </div>
@@ -297,14 +297,14 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                   </svg>
                 </span>
                 <div className="settings-option-info">
-                  <span className="settings-option-name">Patient loyalty points</span>
-                  <span className="settings-option-description">Show eligible patients their points and Loyalty Points page.</span>
+                  <span className="settings-option-name">Loyalty points section</span>
+                  <span className="settings-option-description">Show or hide the points balance on the patient Account page. The Account page remains available when this is off.</span>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={loyaltyEnabled}
-                  aria-label="Patient loyalty points availability"
+                  aria-label="Loyalty points section visibility"
                   className={loyaltyEnabled ? "toggle-switch toggle-on" : "toggle-switch"}
                   disabled={loyaltySaving}
                   onClick={async () => {

@@ -108,7 +108,7 @@ export async function createAppointmentReservation(formData: FormData): Promise<
   if (!created) return { ok: false, error: "That time was just requested or booked. Refresh availability and choose another time." };
   revalidatePath("/contact");
   revalidatePath("/reservations");
-  revalidatePath("/loyalty-points");
+  revalidatePath("/account");
   return { ok: true };
 }
 
@@ -252,7 +252,7 @@ export async function confirmAppointmentReservation(_: FormState, formData: Form
   revalidatePath("/contact");
   revalidatePath("/patients");
   revalidatePath("/dashboard");
-  revalidatePath("/loyalty-points");
+  revalidatePath("/account");
   return { ok: true };
 }
 
@@ -346,7 +346,7 @@ export async function cancelVisit(
   revalidatePath("/calendar");
   revalidatePath("/reservations");
   revalidatePath("/dashboard");
-  revalidatePath("/loyalty-points");
+  revalidatePath("/account");
 
   return {
     ok: true,

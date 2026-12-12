@@ -197,7 +197,7 @@ export function InventoryMovementLog({
               <option value="all-history">All history</option>
             </select>
           </label>
-          <button type="button" className="button button-secondary" onClick={handleExportMovementHistory}>
+          <button type="button" className="button button-secondary mr-2" onClick={handleExportMovementHistory}>
             Download for Excel
           </button>
         </div>
