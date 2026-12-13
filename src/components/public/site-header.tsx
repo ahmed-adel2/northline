@@ -40,7 +40,11 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
     navRef.current?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
 
     const closeOnOutsidePointer = (event: PointerEvent) => {
-      if (!navRef.current?.contains(event.target as Node)) setMobileMenuOpen(false);
+      if (
+        navRef.current?.contains(event.target as Node) ||
+        menuToggleRef.current?.contains(event.target as Node)
+      ) return;
+      setMobileMenuOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -83,9 +87,12 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
         className={`main-nav  ${mobileMenuOpen ? "open" : ""}`}
         aria-label="Main navigation"
         onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-            setMobileMenuOpen(false);
-          }
+          const nextTarget = event.relatedTarget as Node | null;
+          if (
+            navRef.current?.contains(nextTarget) ||
+            menuToggleRef.current?.contains(nextTarget)
+          ) return;
+          setMobileMenuOpen(false);
         }}
       >
         <ul className="nav-list">
@@ -185,7 +192,7 @@ export function SiteHeader({ showPricelist, showPatientAccount }: { showPricelis
           aria-expanded={mobileMenuOpen}
           aria-controls="main-nav"
           aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-          onClick={() => setMobileMenuOpen(mobileMenuOpen ? false : true)}
+          onClick={() => setMobileMenuOpen((isOpen) => !isOpen)}
         >
           {mobileMenuOpen ? (
             <svg className="inline-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
