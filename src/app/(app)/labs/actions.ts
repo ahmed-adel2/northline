@@ -7,6 +7,8 @@ import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
 import { str, opt } from "@/lib/form";
 
+const LAB_STATUSES = ["sent", "in-production", "shipped", "received", "delivered", "rejected"] as const;
+
 export async function createLabOrder(formData: FormData) {
   const s = await requirePerm("labs:write");
   const patientId = str(formData, "patientId");
@@ -51,14 +53,23 @@ export async function createLabOrder(formData: FormData) {
   return { ok: true, data: created };
 }
 
-export async function advanceLabStatus(orderId: string, nextStatus: string) {
+export async function updateLabStatus(orderId: string, nextStatus: string) {
   const s = await requirePerm("labs:write");
+  if (!LAB_STATUSES.includes(nextStatus as (typeof LAB_STATUSES)[number])) {
+    return { ok: false, error: "Invalid lab order status" };
+  }
+
   const db = getDb();
 
   const [order] = await db.select().from(labOrders).where(eq(labOrders.id, orderId)).limit(1);
   if (!order) return { ok: false, error: "Order not found" };
 
-  const receivedDate = nextStatus === "received" ? new Date().toISOString().slice(0, 10) : order.receivedDate;
+  const isBeforeReceipt = ["sent", "in-production", "shipped"].includes(nextStatus);
+  const receivedDate = nextStatus === "received"
+    ? new Date().toISOString().slice(0, 10)
+    : isBeforeReceipt
+      ? null
+      : order.receivedDate;
 
   const [updated] = await db
     .update(labOrders)
@@ -74,7 +85,7 @@ export async function advanceLabStatus(orderId: string, nextStatus: string) {
     action: `status:${nextStatus}`,
     entity: "lab_order",
     entityId: orderId,
-    before: { status: order.status },
+    before: { status: order.status, receivedDate: order.receivedDate },
     after: { status: nextStatus, receivedDate },
   });
 

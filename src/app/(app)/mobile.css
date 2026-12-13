@@ -1012,6 +1012,24 @@ a.m-row:active {
     gap: 0.6rem !important;
   }
 
+  .labs-search-control,
+  .labs-date-control,
+  .labs-date-select,
+  .labs-export-button {
+    width: 100%;
+  }
+
+  .labs-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .labs-pagination > div {
+    justify-content: space-between;
+    width: 100%;
+    gap: 0.4rem;
+  }
+
   .filter-search {
     width: 100% !important;
     height: 2.4rem;

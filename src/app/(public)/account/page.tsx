@@ -1,5 +1,5 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import {
   appointmentReservations,
@@ -58,18 +58,16 @@ function formatDateMentions(message: string) {
   });
 }
 
-function appointmentDateHasPassed(date: string, time: string, today: string, currentTime: string) {
-  const appointmentDate = date.slice(0, 10);
-  const appointmentTime = time.slice(0, 5);
-  return appointmentDate < today || (appointmentDate === today && appointmentTime <= currentTime);
-}
-
-function appointmentStatus(status: string, cancellationRequestedAt: Date | null) {
-  if (cancellationRequestedAt) return "Cancellation awaiting review";
-  if (status === "confirmed") return "Confirmed";
-  if (status === "completed") return "Completed";
-  if (status === "cancelled") return "Cancelled";
-  return "Update";
+function appointmentStatus(status: string, cancellationRequestedAt: Date | null, isAr: boolean) {
+  if (cancellationRequestedAt) return isAr ? "طلب الإلغاء قيد المراجعة" : "Cancellation awaiting review";
+  if (status === "confirmed") return isAr ? "مؤكد" : "Confirmed";
+  if (status === "scheduled") return isAr ? "مجدول" : "Scheduled";
+  if (status === "checked-in") return isAr ? "تم تسجيل الحضور" : "Checked in";
+  if (status === "in-progress") return isAr ? "قيد الزيارة" : "In progress";
+  if (status === "completed") return isAr ? "مكتمل" : "Completed";
+  if (status === "no-show") return isAr ? "لم يحضر" : "No-show";
+  if (status === "cancelled") return isAr ? "ملغي" : "Cancelled";
+  return isAr ? "تحديث" : "Update";
 }
 
 export default async function AccountPage() {
@@ -116,7 +114,10 @@ export default async function AccountPage() {
     : [];
   const patient = matches.length === 1 ? matches[0] : null;
 
-  const [visitRows, reservationRows, notificationRows] = patient
+  const today = todayISO();
+  const clinicTime = currentClinicTime();
+  const now = new Date();
+  const [nextVisitRows, requestRows, declinedReservationRows, cancelledVisitRows, pastVisitRows, notificationRows] = patient
     ? await Promise.all([
         db.select({
           id: appointments.id,
@@ -127,19 +128,65 @@ export default async function AccountPage() {
         }).from(appointments)
           .where(and(
             eq(appointments.patientId, patient.id),
-            inArray(appointments.status, ["confirmed", "completed", "cancelled"]),
+            eq(appointments.status, "confirmed"),
+            or(
+              gt(appointments.apptDate, today),
+              and(eq(appointments.apptDate, today), gt(appointments.startTime, clinicTime)),
+            ),
           ))
-          .orderBy(desc(appointments.apptDate), desc(appointments.startTime))
-          .limit(50),
+          .orderBy(asc(appointments.apptDate), asc(appointments.startTime))
+          .limit(10),
         db.select({
           id: appointmentReservations.id,
           date: appointmentReservations.requestedDate,
           time: appointmentReservations.requestedTime,
-          status: appointmentReservations.status,
         }).from(appointmentReservations)
-          .where(eq(appointmentReservations.patientId, patient.id))
+          .where(and(
+            eq(appointmentReservations.patientId, patient.id),
+            eq(appointmentReservations.status, "pending"),
+          ))
           .orderBy(desc(appointmentReservations.createdAt))
-          .limit(50),
+          .limit(10),
+        db.select({
+          id: appointmentReservations.id,
+          date: appointmentReservations.requestedDate,
+          time: appointmentReservations.requestedTime,
+        }).from(appointmentReservations)
+          .where(and(
+            eq(appointmentReservations.patientId, patient.id),
+            eq(appointmentReservations.status, "declined"),
+          ))
+          .orderBy(desc(appointmentReservations.requestedDate), desc(appointmentReservations.requestedTime))
+          .limit(10),
+        db.select({
+          id: appointments.id,
+          date: appointments.apptDate,
+          time: appointments.startTime,
+        }).from(appointments)
+          .where(and(
+            eq(appointments.patientId, patient.id),
+            eq(appointments.status, "cancelled"),
+          ))
+          .orderBy(desc(appointments.apptDate), desc(appointments.startTime))
+          .limit(10),
+        db.select({
+          id: appointments.id,
+          date: appointments.apptDate,
+          time: appointments.startTime,
+          status: appointments.status,
+          cancellationRequestedAt: appointments.cancellationRequestedAt,
+        }).from(appointments)
+          .where(and(
+            eq(appointments.patientId, patient.id),
+            ne(appointments.status, "cancelled"),
+            or(
+              inArray(appointments.status, ["checked-in", "in-progress", "completed"]),
+              lt(appointments.apptDate, today),
+              and(eq(appointments.apptDate, today), lte(appointments.startTime, clinicTime)),
+            ),
+          ))
+          .orderBy(desc(appointments.apptDate), desc(appointments.startTime))
+          .limit(10),
         db.select({
           id: patientNotifications.id,
           title: patientNotifications.title,
@@ -155,13 +202,16 @@ export default async function AccountPage() {
           .orderBy(desc(patientNotifications.createdAt))
           .limit(20),
       ])
-    : [[], [], []];
+    : [[], [], [], [], [], []];
 
-  const now = new Date();
-  const today = todayISO();
+  const rejectedVisits = [
+    ...declinedReservationRows.map((visit) => ({ ...visit, kind: "declined" as const })),
+    ...cancelledVisitRows.map((visit) => ({ ...visit, kind: "cancelled" as const })),
+  ]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time))
+    .slice(0, 10);
   const locale = await getPublicLocale();
   const isAr = locale === "ar";
-  const clinicTime = currentClinicTime();
 
   return (
     <>
@@ -216,53 +266,135 @@ export default async function AccountPage() {
             <section className="patient-account-section" aria-labelledby="patient-requests-title">
               <div className="patient-account-section-heading">
                 <h3 id="patient-requests-title">{isAr ? "طلبات المواعيد" : "Appointment requests"}</h3>
-                <span>{reservationRows.length} {isAr ? "طلب" : reservationRows.length === 1 ? "request" : "requests"}</span>
+                <span>{requestRows.length} {isAr ? "طلب" : requestRows.length === 1 ? "request" : "requests"}</span>
               </div>
-              {reservationRows.length ? (
-                <ul className="patient-account-list">
-                  {reservationRows.map((request) => (
-                    <li
-                      key={request.id}
-                      data-date-state={appointmentDateHasPassed(request.date, request.time, today, clinicTime) ? "past" : "upcoming"}
-                    >
-                      <time dateTime={`${request.date}T${request.time}`}>
-                        {formatAppointmentDate(request.date)} · {fmtTime(request.time)}
-                      </time>
-                      <strong data-status={request.status === "pending" ? "pending" : request.status === "confirmed" ? "confirmed" : "neutral"}>
-                        {request.status === "pending"
-                          ? isAr ? "بانتظار تأكيد العيادة" : "Waiting for clinic confirmation"
-                          : request.status === "confirmed"
-                            ? isAr ? "مؤكد" : "Confirmed"
-                            : isAr ? "غير مؤكد" : "Not confirmed"}
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
+              {requestRows.length ? (
+                <table className="patient-account-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{isAr ? "التاريخ والوقت المطلوبان" : "Requested date & time"}</th>
+                      <th scope="col">{isAr ? "الحالة" : "Status"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {requestRows.map((request) => (
+                      <tr key={request.id}>
+                        <td>
+                          <time dateTime={`${request.date}T${request.time}`}>
+                            {formatAppointmentDate(request.date)} · {fmtTime(request.time)}
+                          </time>
+                        </td>
+                        <td>
+                          <span className="patient-account-status" data-status="pending">
+                            {isAr ? "بانتظار تأكيد العيادة" : "Waiting for clinic confirmation"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               ) : <p className="patient-account-empty">{isAr ? "لا توجد طلبات مواعيد مرتبطة بحسابك." : "No appointment requests are linked to your account."}</p>}
             </section>
 
             <section className="patient-account-section" aria-labelledby="patient-visits-title">
               <div className="patient-account-section-heading">
                 <h3 id="patient-visits-title">{isAr ? "الزيارات القادمة المعتمدة" : "Approved Next Visits"}</h3>
-                <span>{visitRows.length} {isAr ? "زيارة" : visitRows.length === 1 ? "visit" : "visits"}</span>
+                <span>{nextVisitRows.length} {isAr ? "زيارة" : nextVisitRows.length === 1 ? "visit" : "visits"}</span>
               </div>
-              {visitRows.length ? (
-                <ul className="patient-account-list">
-                  {visitRows.map((visit) => (
-                    <li
-                      key={visit.id}
-                      data-date-state={appointmentDateHasPassed(visit.date, visit.time, today, clinicTime) ? "past" : "upcoming"}
-                    >
-                      <time dateTime={`${visit.date}T${visit.time}`}>
-                        {formatAppointmentDate(visit.date)} · {fmtTime(visit.time)}
-                      </time>
-                      <strong data-status={visit.cancellationRequestedAt ? "pending" : visit.status}>
-                        {appointmentStatus(visit.status, visit.cancellationRequestedAt)}
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="patient-account-empty">{isAr ? "لا توجد زيارات مؤكدة أو مكتملة مرتبطة بحسابك بعد." : "No confirmed or completed visits are linked to your account yet."}</p>}
+              {nextVisitRows.length ? (
+                <table className="patient-account-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{isAr ? "تاريخ ووقت الزيارة" : "Visit date & time"}</th>
+                      <th scope="col">{isAr ? "الحالة" : "Status"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {nextVisitRows.map((visit) => (
+                      <tr key={visit.id}>
+                        <td>
+                          <time dateTime={`${visit.date}T${visit.time}`}>
+                            {formatAppointmentDate(visit.date)} · {fmtTime(visit.time)}
+                          </time>
+                        </td>
+                        <td>
+                          <span className="patient-account-status" data-status={visit.cancellationRequestedAt ? "pending" : "confirmed"}>
+                            {appointmentStatus(visit.status, visit.cancellationRequestedAt, isAr)}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : <p className="patient-account-empty">{isAr ? "لا توجد زيارات قادمة معتمدة." : "No approved upcoming visits."}</p>}
+            </section>
+
+            <section className="patient-account-section" aria-labelledby="patient-rejected-title">
+              <div className="patient-account-section-heading">
+                <h3 id="patient-rejected-title">{isAr ? "المواعيد المرفوضة أو الملغاة" : "Rejected or cancelled appointments"}</h3>
+                <span>{rejectedVisits.length} {isAr ? "زيارة" : rejectedVisits.length === 1 ? "visit" : "visits"}</span>
+              </div>
+              {rejectedVisits.length ? (
+                <table className="patient-account-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{isAr ? "تاريخ ووقت الزيارة" : "Visit date & time"}</th>
+                      <th scope="col">{isAr ? "الحالة" : "Status"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rejectedVisits.map((visit) => (
+                      <tr key={`${visit.kind}-${visit.id}`}>
+                        <td>
+                          <time dateTime={`${visit.date}T${visit.time}`}>
+                            {formatAppointmentDate(visit.date)} · {fmtTime(visit.time)}
+                          </time>
+                        </td>
+                        <td>
+                          <span className="patient-account-status" data-status="cancelled">
+                            {visit.kind === "declined"
+                              ? isAr ? "تم رفض الطلب" : "Request declined"
+                              : isAr ? "ملغي" : "Cancelled"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : <p className="patient-account-empty">{isAr ? "لا توجد مواعيد مرفوضة أو ملغاة." : "No rejected or cancelled appointments."}</p>}
+            </section>
+
+            <section className="patient-account-section" aria-labelledby="patient-past-visits-title">
+              <div className="patient-account-section-heading">
+                <h3 id="patient-past-visits-title">{isAr ? "الزيارات السابقة" : "Past visits"}</h3>
+                <span>{pastVisitRows.length} {isAr ? "زيارة" : pastVisitRows.length === 1 ? "visit" : "visits"}</span>
+              </div>
+              {pastVisitRows.length ? (
+                <table className="patient-account-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{isAr ? "تاريخ ووقت الزيارة" : "Visit date & time"}</th>
+                      <th scope="col">{isAr ? "الحالة" : "Status"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pastVisitRows.map((visit) => (
+                      <tr key={visit.id}>
+                        <td>
+                          <time dateTime={`${visit.date}T${visit.time}`}>
+                            {formatAppointmentDate(visit.date)} · {fmtTime(visit.time)}
+                          </time>
+                        </td>
+                        <td>
+                          <span className="patient-account-status" data-status={visit.status}>
+                            {appointmentStatus(visit.status, visit.cancellationRequestedAt, isAr)}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : <p className="patient-account-empty">{isAr ? "لا توجد زيارات سابقة." : "No past visits."}</p>}
             </section>
 
             <section className="patient-account-section" aria-labelledby="patient-notifications-title">

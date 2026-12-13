@@ -6185,6 +6185,97 @@ body:has(.public-main),
   line-height: 1.55;
 }
 
+.patient-account-table {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.patient-account-table th,
+.patient-account-table td {
+  padding: 0.7rem 0.5rem;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.patient-account-table th {
+  border-bottom: 1px solid var(--clinic-hairline);
+  color: var(--clinic-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.patient-account-table td {
+  border-bottom: 1px solid var(--clinic-hairline);
+  color: var(--clinic-ink);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.patient-account-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.patient-account-table th:first-child,
+.patient-account-table td:first-child {
+  width: 58%;
+}
+
+.patient-account-table th:last-child,
+.patient-account-table td:last-child {
+  width: 42%;
+}
+
+.patient-account-table time {
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+
+.patient-account-status {
+  display: inline-block;
+  max-width: 100%;
+  border: 1px solid var(--clinic-hairline);
+  border-radius: 999px;
+  padding: 0.3rem 0.6rem;
+  background: var(--clinic-ground);
+  color: var(--clinic-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.patient-account-status[data-status="pending"] {
+  border-color: #e8d8b8;
+  background: #fbf5e9;
+  color: #704808;
+}
+
+.patient-account-status[data-status="confirmed"],
+.patient-account-status[data-status="completed"] {
+  border-color: #c9dfd4;
+  background: #edf6f1;
+  color: #1d5e3d;
+}
+
+.patient-account-status[data-status="cancelled"],
+.patient-account-status[data-status="declined"],
+.patient-account-status[data-status="no-show"] {
+  border-color: #e7cdca;
+  background: #fbf0ef;
+  color: #8c302c;
+}
+
+.patient-account-status[data-status="checked-in"],
+.patient-account-status[data-status="in-progress"] {
+  border-color: #b7d9d7;
+  background: var(--clinic-teal-tint);
+  color: var(--clinic-teal-deep);
+}
+
 .patient-account-list {
   margin: 0.9rem 0 0;
   padding: 0;
@@ -6204,64 +6295,6 @@ body:has(.public-main),
 .patient-account-list li:last-child {
   border-bottom: 0;
   padding-bottom: 0.2rem;
-}
-
-.patient-account-list li > time:first-child {
-  min-width: 0;
-  color: var(--clinic-ink);
-  font-size: 0.93rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 560;
-  line-height: 1.45;
-  text-wrap: pretty;
-}
-
-.patient-account-list li[data-date-state="past"] > time:first-child {
-  width: fit-content;
-  max-width: 100%;
-  justify-self: start;
-  border-radius: var(--clinic-radius-sm);
-  padding: 0.3rem 0.45rem;
-  background: var(--clinic-ground);
-  color: var(--clinic-muted);
-  font-weight: 450;
-}
-
-.patient-account-list li[data-date-state="upcoming"] > time:first-child {
-  color: var(--clinic-ink);
-  font-weight: 650;
-}
-
-.patient-account-list li > strong {
-  max-width: 15rem;
-  border: 1px solid var(--clinic-hairline);
-  border-radius: 999px;
-  padding: 0.3rem 0.65rem;
-  background: var(--clinic-ground);
-  color: var(--clinic-ink);
-  font-size: 0.8rem;
-  font-weight: 600;
-  line-height: 1.35;
-  text-align: center;
-}
-
-.patient-account-list li > strong[data-status="pending"] {
-  border-color: #e8d8b8;
-  background: #fbf5e9;
-  color: #704808;
-}
-
-.patient-account-list li > strong[data-status="confirmed"],
-.patient-account-list li > strong[data-status="completed"] {
-  border-color: #c9dfd4;
-  background: #edf6f1;
-  color: #1d5e3d;
-}
-
-.patient-account-list li > strong[data-status="cancelled"] {
-  border-color: #e7cdca;
-  background: #fbf0ef;
-  color: #8c302c;
 }
 
 .patient-notification-list li {
@@ -6365,12 +6398,28 @@ body:has(.public-main),
     gap: 0.55rem;
   }
 
-  .patient-account-section-heading {
-    align-items: flex-start;
+  .patient-account-table th,
+  .patient-account-table td {
+    padding: 0.65rem 0.25rem;
   }
 
-  .patient-account-list li > strong {
-    justify-self: start;
+  .patient-account-table th:first-child,
+  .patient-account-table td:first-child {
+    width: 56%;
+  }
+
+  .patient-account-table th:last-child,
+  .patient-account-table td:last-child {
+    width: 44%;
+  }
+
+  .patient-account-status {
+    padding: 0.25rem 0.45rem;
+    font-size: 0.75rem;
+  }
+
+  .patient-account-section-heading {
+    align-items: flex-start;
   }
 
   .patient-notification-list li {

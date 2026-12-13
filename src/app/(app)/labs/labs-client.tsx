@@ -1,13 +1,17 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { formatCurrency, fmtDate as formatDate } from "@/lib/format";
+import { addDays, downloadCsv, formatCurrency, fmtDate as formatDate, todayISO } from "@/lib/format";
 import { ArrowUpRight } from "@/components/icons";
 import { useScrollEdge } from "@/lib/use-scroll-edge";
-import { createLabOrder, advanceLabStatus } from "./actions";
+import { createLabOrder, updateLabStatus } from "./actions";
 import { LabOrder } from "@/db";
 
 const statusOrder = ["sent", "in-production", "shipped", "received", "delivered"];
+const labStatuses = ["sent", "in-production", "shipped", "received", "delivered", "rejected"];
+const LAB_PAGE_SIZE = 10;
+
+type LabDateRange = "last-week" | "last-month" | "all-time";
 
 export function LabsClient({
   initialOrders,
@@ -20,6 +24,9 @@ export function LabsClient({
 }) {
   const [orders, setOrders] = useState<LabOrder[]>(initialOrders);
   const [search, setSearch] = useState("");
+  const [dateRange, setDateRange] = useState<LabDateRange>("all-time");
+  const [page, setPage] = useState(1);
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -34,42 +41,83 @@ export function LabsClient({
   const [newNotes, setNewNotes] = useState("");
 
   const filteredOrders = useMemo(() => {
+    const today = todayISO();
+    const cutoff = dateRange === "last-week"
+      ? addDays(today, -6)
+      : dateRange === "last-month"
+        ? addDays(today, -29)
+        : null;
+    const query = search.trim().toLowerCase();
+
     return orders.filter((o) => {
-      return (
-        o.patientName.toLowerCase().includes(search.toLowerCase()) ||
-        o.labName.toLowerCase().includes(search.toLowerCase()) ||
-        o.workType.toLowerCase().includes(search.toLowerCase()) ||
-        o.orderNo.toLowerCase().includes(search.toLowerCase())
-      );
+      const matchesSearch = !query || [
+        o.orderNo,
+        o.patientName,
+        o.labName,
+        o.workType,
+        o.tooth ?? "",
+      ].some((value) => value.toLowerCase().includes(query));
+      const matchesDate = cutoff === null || (o.sentDate >= cutoff && o.sentDate <= today);
+      return matchesSearch && matchesDate;
     });
-  }, [orders, search]);
+  }, [orders, search, dateRange]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / LAB_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedOrders = filteredOrders.slice(
+    (currentPage - 1) * LAB_PAGE_SIZE,
+    currentPage * LAB_PAGE_SIZE,
+  );
+  const firstVisibleOrder = filteredOrders.length === 0 ? 0 : (currentPage - 1) * LAB_PAGE_SIZE + 1;
+  const lastVisibleOrder = Math.min(currentPage * LAB_PAGE_SIZE, filteredOrders.length);
 
   const inProgress = useMemo(() => orders.filter((l) => !["delivered", "rejected"].includes(l.status)), [orders]);
   const completed = useMemo(() => orders.filter((l) => ["delivered", "rejected"].includes(l.status)), [orders]);
   const totalSpend = useMemo(() => orders.reduce((s, l) => s + (parseFloat(l.cost) || 0), 0), [orders]);
+  const visibleInProgress = paginatedOrders.filter((order) => !["delivered", "rejected"].includes(order.status));
 
   const { wrapRef: tableWrapRef, scrollEdge: tableScrollEdge } = useScrollEdge(
-    filteredOrders.length,
+    paginatedOrders.length,
     "none",
     { onlyEnd: true },
   );
 
-  // Advance lifecycle in DB
-  const handleAdvanceStep = async (orderId: string, currentStatus: string) => {
-    const currIdx = statusOrder.indexOf(currentStatus);
-    if (currIdx >= 0 && currIdx < statusOrder.length - 1) {
-      const nextStatus = statusOrder[currIdx + 1];
-      try {
-        const res = await advanceLabStatus(orderId, nextStatus);
-        if (res.ok && res.data) {
-          setOrders((prev) =>
-            prev.map((o) => (o.id === orderId ? (res.data as LabOrder) : o))
-          );
-        }
-      } catch (err) {
-        alert("Failed to advance order: " + (err instanceof Error ? err.message : String(err)));
+  const handleStatusChange = async (orderId: string, nextStatus: string) => {
+    setUpdatingStatusId(orderId);
+    try {
+      const res = await updateLabStatus(orderId, nextStatus);
+      if (!res.ok || !res.data) {
+        alert(res.error ?? "Unable to update lab order status.");
+        return;
       }
+
+      const updatedOrder = res.data;
+      setOrders((prev) => prev.map((order) => order.id === orderId ? updatedOrder : order));
+    } catch (err) {
+      alert("Failed to update order status: " + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setUpdatingStatusId(null);
     }
+  };
+
+  const exportOrders = () => {
+    downloadCsv(
+      `Northline-Lab-Orders-${dateRange}-${todayISO()}.csv`,
+      ["Order ID", "Patient", "Laboratory", "Work type", "Tooth", "Sent date", "Expected date", "Received date", "Fee (EGP)", "Status", "Notes"],
+      filteredOrders.map((order) => [
+        order.orderNo,
+        order.patientName,
+        order.labName,
+        order.workType,
+        order.tooth,
+        order.sentDate,
+        order.expectedDate,
+        order.receivedDate,
+        order.cost,
+        order.status,
+        order.notes,
+      ]),
+    );
   };
 
   // Create Order in DB
@@ -90,6 +138,7 @@ export function LabsClient({
       const res = await createLabOrder(fd);
       if (res.ok && res.data) {
         setOrders([res.data as LabOrder, ...orders]);
+        setPage(1);
         setIsModalOpen(false);
         setNewNotes("");
       }
@@ -133,14 +182,44 @@ export function LabsClient({
       </div>
 
       {/* Filter Bar */}
-      <div className="filter-bar">
-        <input
-          type="text"
-          placeholder="Search by order ID, patient, lab partner, or restoration..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="filter-search"
-        />
+      <div className="filter-bar labs-filter-bar">
+        <label className="labs-search-control">
+          <span>Search orders</span>
+          <input
+            type="text"
+            placeholder="Order ID, patient, lab partner, work type, or tooth..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            className="filter-search"
+          />
+        </label>
+        <label className="labs-date-control">
+          <span>Sent within</span>
+          <select
+            value={dateRange}
+            onChange={(e) => {
+              setDateRange(e.target.value as LabDateRange);
+              setPage(1);
+            }}
+            className="labs-date-select"
+          >
+            <option value="last-week">Last week</option>
+            <option value="last-month">Last month</option>
+            <option value="all-time">All time</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          className="button button-secondary labs-export-button"
+          onClick={exportOrders}
+          disabled={filteredOrders.length === 0}
+          title={filteredOrders.length === 0 ? "No matching orders to export" : `Export ${filteredOrders.length} matching orders`}
+        >
+          Export to Excel
+        </button>
       </div>
 
       {/* Orders Table */}
@@ -160,7 +239,14 @@ export function LabsClient({
             </tr>
           </thead>
           <tbody>
-            {filteredOrders.map((o) => {
+            {paginatedOrders.length === 0 && (
+              <tr>
+                <td colSpan={9} className="labs-empty-state">
+                  No lab orders match this search and timeframe.
+                </td>
+              </tr>
+            )}
+            {paginatedOrders.map((o) => {
               return (
                 <tr key={o.id}>
                   <td data-label="Order ID" className="labs-order-id">{o.orderNo}</td>
@@ -172,14 +258,20 @@ export function LabsClient({
                   <td data-label="Expected">{formatDate(o.expectedDate)}</td>
                   <td data-label="Fee" className="labs-order-fee">EGP {formatCurrency(parseFloat(o.cost) || 0)}</td>
                   <td data-label="Status">
-                    <button
-                      type="button"
+                    <select
                       className={`badge badge-${o.status} labs-order-status`}
-                      onClick={() => handleAdvanceStep(o.id, o.status)}
-                      title="Click to advance lifecycle"
+                      value={o.status}
+                      disabled={updatingStatusId === o.id}
+                      onChange={(e) => handleStatusChange(o.id, e.target.value)}
+                      aria-label={`Change status for ${o.orderNo}`}
+                      title="Adjust order status"
                     >
-                      {o.status} ↺
-                    </button>
+                      {labStatuses.map((status) => (
+                        <option key={status} value={status}>
+                          {status.replaceAll("-", " ")}
+                        </option>
+                      ))}
+                    </select>
                   </td>
                 </tr>
               );
@@ -187,13 +279,39 @@ export function LabsClient({
           </tbody>
         </table>
       </div>
+      <nav className="treatment-plan-pagination labs-pagination" aria-label="Lab order pages">
+        <span>
+          {filteredOrders.length === 0
+            ? "No matching orders"
+            : `Showing ${firstVisibleOrder}–${lastVisibleOrder} of ${filteredOrders.length} orders`}
+        </span>
+        <div>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+            disabled={currentPage === 1}
+          >
+            Previous
+          </button>
+          <span>Page {currentPage} of {totalPages}</span>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+            disabled={currentPage === totalPages}
+          >
+            Next
+          </button>
+        </div>
+      </nav>
 
       {/* Active Lifecycle Tracker Widget */}
-      {inProgress.length > 0 && (
+      {visibleInProgress.length > 0 && (
         <section style={{ marginTop: "1.75rem" }}>
           <h2 className="section-heading">Active Orders Fabrication Pipeline</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            {inProgress.map((order) => {
+            {visibleInProgress.map((order) => {
               const currIdx = statusOrder.indexOf(order.status);
               return (
                 <div key={order.id} className="card" style={{ padding: "1.25rem" }}>

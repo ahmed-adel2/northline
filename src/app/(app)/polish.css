@@ -2199,6 +2199,61 @@
   box-shadow: 0 0 0 3px var(--clinic-teal-glow);
 }
 
+.labs-filter-bar {
+  align-items: flex-end;
+}
+
+.labs-search-control,
+.labs-date-control {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--clinic-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.labs-search-control {
+  flex: 1;
+  min-width: min(100%, 16rem);
+}
+
+.labs-date-select {
+  min-width: 10rem;
+  min-height: 2.6rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--clinic-hairline);
+  border-radius: var(--radius-md);
+  background: var(--clinic-surface);
+  color: var(--clinic-ink);
+  font: inherit;
+}
+
+.labs-export-button {
+  min-height: 2.6rem;
+  white-space: nowrap;
+}
+
+.labs-pagination {
+  justify-content: space-between;
+  margin-top: 0.75rem;
+}
+
+.labs-pagination > div {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.labs-pagination .button {
+  min-height: 2.6rem;
+}
+
+.labs-empty-state {
+  padding: 2rem 1rem !important;
+  color: var(--clinic-muted);
+  text-align: center;
+}
+
 .filter-chips {
   display: flex;
   align-items: center;
