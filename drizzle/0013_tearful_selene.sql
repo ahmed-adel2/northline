@@ -1,0 +1,2 @@
+ALTER TABLE "appointment_reservations" ADD COLUMN "preferred_doctor_id" uuid;--> statement-breakpoint
+ALTER TABLE "appointment_reservations" ADD CONSTRAINT "appointment_reservations_preferred_doctor_id_staff_members_id_fk" FOREIGN KEY ("preferred_doctor_id") REFERENCES "public"."staff_members"("id") ON DELETE no action ON UPDATE no action;

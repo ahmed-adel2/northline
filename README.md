@@ -8,13 +8,13 @@ Northline is a Next.js 16 dental-clinic application built on the DentoRash templ
 - Responsive clinic header/footer and sticky WhatsApp action
 - Public clinic settings for name, address, phone, email, opening hours, pricelist visibility, and loyalty points visibility
 - Clerk-backed patient check-in/arrival registration
-- Contact-page availability and database-backed booking requests; staff review requests in a reservation queue
+- Contact-page availability, optional active-dentist preference, and database-backed booking requests; staff review requests in a reservation queue
 - Authenticated patient Account with separate request, approved, rejected/cancelled, and past-visit tables (up to ten entries each), opt-in in-app updates (including appointment confirmation, reminder, reschedule, and cancellation notices), and an optional loyalty points balance (no clinical or financial record exposure)
 
 ### Staff system
 
 - Dashboard and today's appointment overview
-- Patient directory, patient profiles, registration, editing, archival, medical history/allergy alerts, clinical notes (deletion and collapsed older-note lists), consent evidence, and a linked activity timeline
+- Patient directory, patient profiles, registration, editing (including active/overdue/inactive status), archival, medical history/allergy alerts, clinical notes (deletion and collapsed older-note lists), consent evidence, and a linked activity timeline
 - Appointment calendar and appointment CRUD with overlap checks for assigned doctors and rooms
 - Booking and cancellation request queue
 - Tasks and follow-ups, including generated invoice/claim, low-stock, and due lab reminders
@@ -91,13 +91,14 @@ pnpm db:wipe-demo
 2. membership in the configured Northline organization (organization-admin status is not required);
 3. an active matching `staff_members` row.
 
-Roles are:
+Application roles are:
 
 - `owner`
 - `dentist`
 - `receptionist`
+- `visitor` (read-only access to all staff-app pages and data)
 
-The matching row can already carry `clerk_user_id`, or bind by one matching verified primary email. Active staff without a matching organization/staff record receive `/403`. The linked application role controls permissions; roster and payroll reads are owner-only. Northline organization members are not treated as patient-portal users.
+The matching row can already carry `clerk_user_id`, or bind by one matching verified primary email. To grant a Clerk organization member Visitor access, add an active `visitor` row in Staff using the member's verified primary email (or link the Clerk user ID). Active staff without a matching organization/staff record receive `/403`. The linked application role controls permissions; visitors can view all staff-app pages and data but cannot make changes. Northline organization members are not treated as patient-portal users.
 
 ## Development
 
@@ -134,7 +135,7 @@ For UI work, also verify:
 - Replace public copy, team, services, cases, and testimonials.
 - Remove every synthetic demo row with `pnpm db:wipe-demo`.
 - Add real staff and bind their Clerk user IDs.
-- Verify owner/dentist/receptionist permissions.
+- Verify owner/dentist/receptionist permissions and Visitor read-only access.
 - Configure real public/pricelist/loyalty availability.
 - Configure the real phone, email, address, and WhatsApp number.
 - Add real legal copy and privacy/terms routes if required.
@@ -143,7 +144,7 @@ For UI work, also verify:
 
 ## Current Limitations
 
-- Booking requests are not instant bookings. The clinic must confirm them in the staff reservation queue.
+- Booking requests are not instant bookings. The clinic must confirm them in the staff reservation queue; patients may optionally request an active dentist.
 - Patient cancellation is a request for staff review and does not change the appointment until approved.
 - Appointment confirmation and reminder notices appear only in the opted-in patient's in-app account; push, SMS, email, WhatsApp automation, and background delivery are not implemented.
 - Automatic invoice, low-stock, and lab follow-ups are reconciled when staff select **Check automatic follow-ups** on the Tasks page; there is no background scheduler.

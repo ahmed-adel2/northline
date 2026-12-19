@@ -27,6 +27,7 @@ Public users must never receive clinical, financial, staff-only, or appointment-
 - **Owner:** full application access, including settings, staff, clinical records, invoices, inventory, insurance, analytics, and patient archival.
 - **Dentist:** scheduling, patient records, clinical charting, treatment plans, labs, inventory, tasks, and reporting.
 - **Receptionist:** scheduling, patient records, tasks, labs, inventory, invoices, claims-facing workflows, and QR arrivals. Patient archival and clinic settings are owner-only.
+- **Visitor:** read-only access to staff-app pages and data, without permission to create, edit, or delete records.
 
 Roles come from the linked `staff_members` row for the signed-in Clerk user. The `/403` route handles denied access.
 
@@ -58,7 +59,7 @@ The core operating loop is: find or register a patient, book a visit, check in, 
 - `/checkin`: Clerk sign-in required; records an arrival and attempts to match it to a patient by email or phone.
 - `/sign-in` and `/sign-up`: Clerk-hosted account flows.
 
-The contact page reads clinic opening hours and the next 14 days of appointment availability. A visitor can submit a 30-minute booking request to the database; it is not confirmed until staff review it in `/reservations`. Signed-in patients matched through a verified email address or phone number can review up to ten entries each in separate appointment-request, approved-upcoming, rejected/cancelled, and past-visit tables, opt in to in-app updates, and request cancellation of their next future confirmed visit. Past visits include checked-in appointments and appointments whose scheduled time has passed. Staff approve or decline cancellation requests. Opted-in patients receive in-app appointment confirmation, reminder, reschedule, and cancellation notices. The patient hub does not expose clinical notes, diagnoses, invoices, payments, or patient balances. These notices are in-app only; there is no push, SMS, email, or WhatsApp automation.
+The contact page reads clinic opening hours and the next 14 days of appointment availability. A visitor can submit a 30-minute booking request to the database and optionally request an active dentist; it is not confirmed until staff review it in `/reservations`. Staff see the preference and may assign a different active dentist when confirming. Signed-in patients matched through a verified email address or phone number can review up to ten entries each in separate appointment-request, approved-upcoming, rejected/cancelled, and past-visit tables, opt in to in-app updates, and request cancellation of their next future confirmed visit. Past visits include checked-in appointments and appointments whose scheduled time has passed. Staff approve or decline cancellation requests. Opted-in patients receive in-app appointment confirmation, reminder, reschedule, and cancellation notices. The patient hub does not expose clinical notes, diagnoses, invoices, payments, or patient balances. These notices are in-app only; there is no push, SMS, email, or WhatsApp automation.
 
 ### Staff system
 
@@ -112,7 +113,7 @@ Consent templates contain clinic-authored text only. Staff can record that a pap
 
 - Clerk supplies public/patient and staff authentication.
 - Clerk middleware protects every route except the explicit public route matcher.
-- Staff access requires Northline organization membership (admin role is not required) and a matching active staff row. The linked app staff role controls permissions; roster and payroll reads are owner-only.
+- Staff access requires Northline organization membership (admin role is not required) and a matching active staff row. The linked app staff role controls permissions; visitors have read-only access to all staff-app pages and data.
 - `src/lib/auth.ts` resolves `{ userId, name, role, staffId }` and exposes permission checks.
 - Owner bypasses module permission checks.
 - Patient, appointment, task, clinical, invoice, lab, inventory, settings, staff, and export permissions are centralized in `PERMS`.
