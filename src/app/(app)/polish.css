@@ -2107,6 +2107,16 @@
   transform: translateY(-1px);
 }
 
+.task-create-summary-disabled,
+.task-create-summary-disabled:hover {
+  filter: grayscale(1);
+  opacity: 0.58;
+  cursor: not-allowed;
+  pointer-events: none;
+  transform: none;
+  box-shadow: none;
+}
+
 .task-create-body {
   padding: 0 1.5rem 1.5rem;
   border-top: 1px solid var(--clinic-hairline-soft);

@@ -1,4 +1,4 @@
-import { requirePerm } from "@/lib/auth";
+import { requireViewAccess } from "@/lib/auth";
 import { clinicSettings, getDb } from "@/db";
 import { SettingsClient } from "./settings-client";
 import { DEFAULT_OPENING_HOURS, type OpeningHour } from "@/lib/public-clinic-settings";
@@ -6,7 +6,7 @@ import { DEFAULT_OPENING_HOURS, type OpeningHour } from "@/lib/public-clinic-set
 export const metadata = { title: "Clinic Settings — Northline Dental Clinic" };
 
 export default async function SettingsPage() {
-  await requirePerm("settings:write");
+  const session = await requireViewAccess("settings:write");
   const db = getDb();
   const [row] = await db.select().from(clinicSettings).limit(1);
 
@@ -24,5 +24,5 @@ export default async function SettingsPage() {
       : DEFAULT_OPENING_HOURS,
   };
 
-  return <SettingsClient initialSettings={initialSettings} />;
+  return <SettingsClient initialSettings={initialSettings} readOnly={session.role === "visitor"} />;
 }

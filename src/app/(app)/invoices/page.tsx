@@ -1,12 +1,12 @@
 import { asc, desc, inArray, isNull } from "drizzle-orm";
-import { requirePerm } from "@/lib/auth";
+import { can, requireViewAccess } from "@/lib/auth";
 import { clinicSettings, getDb, invoices, patients, staffMembers } from "@/db";
 import { InvoicesClient } from "./invoices-client";
 
 export const metadata = { title: "Invoices & Billing — Northline Dental Clinic" };
 
 export default async function InvoicesPage() {
-  await requirePerm("invoices:write");
+  const session = await requireViewAccess("invoices:write");
   const db = getDb();
 
   const [invoicesRows, patientsRows, settingsRows, doctorsRows] = await Promise.all([
@@ -29,6 +29,7 @@ export default async function InvoicesPage() {
       patients={patientsRows}
       doctors={doctorsRows}
       clinicName={settingsRows[0]?.clinicName || "Northline Dental Clinic"}
+      canWrite={can(session.role, "invoices:write")}
     />
   );
 }

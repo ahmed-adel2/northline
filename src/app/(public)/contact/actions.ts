@@ -2,7 +2,7 @@
 
 import { and, asc, eq, gt, gte, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { getDb, appointmentReservations, appointments, clinicSettings, patientNotifications, patients } from "@/db";
+import { getDb, appointmentReservations, appointments, clinicSettings, patientNotifications, patients, staffMembers } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { isDate, isTime, str, type FormState } from "@/lib/form";
 import { addDays, clinicDateTimeToDate, currentClinicTime, fmtDate, fmtTime, todayISO } from "@/lib/format";
@@ -38,11 +38,13 @@ export async function createAppointmentReservation(formData: FormData): Promise<
   const requestedDate = str(formData, "requestedDate");
   const requestedTime = str(formData, "requestedTime");
   const notes = str(formData, "notes");
+  const preferredDoctorId = str(formData, "preferredDoctorId") || null;
 
   if (patientName.length < 2 || patientName.length > 100) return { ok: false, error: "Enter your name using 2 to 100 characters." };
   if (phone.replace(/\D/g, "").length < 7 || phone.length > 30) return { ok: false, error: "Enter a valid phone or WhatsApp number." };
   if (!isDate(requestedDate) || !isTime(requestedTime)) return { ok: false, error: "Choose a valid appointment date and time." };
   if (visitReason.length > 120 || notes.length > 1000) return { ok: false, error: "Please shorten your visit reason or notes." };
+  if (preferredDoctorId && !UUID.test(preferredDoctorId)) return { ok: false, error: "Choose a valid dentist." };
 
   const today = clinicToday();
   const lastDate = addDays(today, 13);
@@ -68,6 +70,14 @@ export async function createAppointmentReservation(formData: FormData): Promise<
 
   const created = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`appointment-day:${requestedDate}`}))`);
+    if (preferredDoctorId) {
+      const [doctor] = await tx.select({ id: staffMembers.id }).from(staffMembers).where(and(
+        eq(staffMembers.id, preferredDoctorId),
+        eq(staffMembers.role, "dentist"),
+        eq(staffMembers.active, true),
+      )).limit(1);
+      if (!doctor) return { error: "That dentist is no longer available. Refresh and choose another." };
+    }
     const requestedMinute = minuteOfDay(requestedTime);
     if (requestedMinute === null) return null;
     const endMinute = requestedMinute + SLOT_MINUTES;
@@ -93,6 +103,7 @@ export async function createAppointmentReservation(formData: FormData): Promise<
       requestedDate,
       requestedTime,
       patientId: account.patient?.id ?? null,
+      preferredDoctorId,
     }).returning({ id: appointmentReservations.id });
     if (account.patient?.portalNotificationsEnabled) {
       await tx.insert(patientNotifications).values({
@@ -106,6 +117,7 @@ export async function createAppointmentReservation(formData: FormData): Promise<
   });
 
   if (!created) return { ok: false, error: "That time was just requested or booked. Refresh availability and choose another time." };
+  if ("error" in created) return { ok: false, error: created.error };
   revalidatePath("/contact");
   revalidatePath("/reservations");
   revalidatePath("/account");
@@ -127,6 +139,14 @@ export async function confirmAppointmentReservation(_: FormState, formData: Form
     const [reservation] = await tx.select().from(appointmentReservations)
       .where(eq(appointmentReservations.id, reservationId)).for("update").limit(1);
     if (!reservation || reservation.status !== "pending") return { error: "This request is no longer awaiting review." };
+    if (doctorId) {
+      const [doctor] = await tx.select({ id: staffMembers.id }).from(staffMembers).where(and(
+        eq(staffMembers.id, doctorId),
+        eq(staffMembers.role, "dentist"),
+        eq(staffMembers.active, true),
+      )).limit(1);
+      if (!doctor) return { error: "Select an active dentist." };
+    }
 
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`appointment-day:${reservation.requestedDate}`}))`);
     const startTime = reservation.requestedTime.slice(0, 5);

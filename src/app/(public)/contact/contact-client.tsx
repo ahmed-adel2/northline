@@ -22,6 +22,7 @@ export type ContactAvailabilityDay = {
 };
 
 type SelectedTime = { date: string; time: string };
+type ContactDoctor = { id: string; fullName: string };
 
 function ArrowUpRight() {
   return <BaseArrowUpRight className="contact-arrow-icon inline-icon" strokeWidth={1.75} />;
@@ -154,6 +155,7 @@ export function ContactClient({
   email,
   address,
   availability,
+  doctors = [],
   signedIn,
   accountLinked,
   nextVisit,
@@ -162,6 +164,7 @@ export function ContactClient({
   email: string;
   address: string;
   availability: ContactAvailabilityDay[];
+  doctors?: ContactDoctor[];
   signedIn: boolean;
   accountLinked: boolean;
   nextVisit: {
@@ -187,6 +190,7 @@ export function ContactClient({
   const [reservationError, setReservationError] = useState("");
   const [reservationPending, startReservation] = useTransition();
   const [reservationSubmitted, setReservationSubmitted] = useState(false);
+  const [preferredDoctorName, setPreferredDoctorName] = useState<string | null>(null);
   const [reservationWhatsAppFallback, setReservationWhatsAppFallback] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const nextVisitDateParts = nextVisit ? getCalendarDateParts(nextVisit.date) : null;
@@ -255,6 +259,9 @@ export function ContactClient({
     const formData = new FormData(event.currentTarget);
     const patientName = String(formData.get("name") ?? "").trim();
     const patientPhone = String(formData.get("phone") ?? "").trim();
+    const preferredDoctorId = String(formData.get("preferredDoctorId") ?? "");
+    const preferredDoctor = doctors.find((doctor) => doctor.id === preferredDoctorId);
+    setPreferredDoctorName(preferredDoctor?.fullName ?? null);
     formData.set("requestedDate", selectedTime.date);
     formData.set("requestedTime", selectedTime.time);
     formData.set("visitReason", "Consultation");
@@ -272,7 +279,8 @@ export function ContactClient({
 
         setReservationSubmitted(true);
         setStep(2);
-        const message = `Hello Northline Dental Clinic, I submitted an appointment request for ${formatDate(selectedTime.date)} at ${formatTime(selectedTime.time)}. Name: ${patientName}. Contact number: ${patientPhone}. Please review it. Thank you.`;
+        const requestedDoctor = preferredDoctor ? ` Preferred dentist: ${preferredDoctor.fullName}.` : "";
+        const message = `Hello Northline Dental Clinic, I submitted an appointment request for ${formatDate(selectedTime.date)} at ${formatTime(selectedTime.time)}. Name: ${patientName}. Contact number: ${patientPhone}.${requestedDoctor} Please review it. Thank you.`;
         const url = waLink(phone, message);
         if (!navigateWhatsAppTab(whatsAppTab, url)) {
           setReservationWhatsAppFallback(url);
@@ -517,6 +525,15 @@ export function ContactClient({
                   <input name="phone" type="tel" autoComplete="tel" placeholder="Your phone number" maxLength={30} required />
                 </label>
                 <label className="field">
+                  <span>{isAr ? "طبيب الأسنان المفضل" : "Preferred dentist"} <span className="required-indicator">{isAr ? "اختياري" : "Optional"}</span></span>
+                  <select name="preferredDoctorId" defaultValue="">
+                    <option value="">{isAr ? "لا يوجد تفضيل" : "No preference"}</option>
+                    {doctors.map((doctor) => (
+                      <option key={doctor.id} value={doctor.id}>{doctor.fullName}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
                   <span>Additional notes <span className="required-indicator">Optional</span></span>
                   <textarea name="notes" rows={4} maxLength={1000} placeholder="Share a little about what you need. Please avoid sensitive health records." />
                 </label>
@@ -533,6 +550,7 @@ export function ContactClient({
                 <div className="appointment-request-summary">
                   <h4>{reservationSubmitted ? "Appointment request received" : "Request status"}</h4>
                   <p>{selectedTime && <>{formatDate(selectedTime.date)} at {formatTimeRange(selectedTime.time)}</>}</p>
+                  {preferredDoctorName && <p>Preferred dentist: {preferredDoctorName}</p>}
                 </div>
                 <p>The clinic has received your request. The appointment is not confirmed until staff approve it.</p>
                 <p className="appointment-confirmation-note">If WhatsApp opens, review the draft and tap Send. If a new tab was blocked, use the button below.</p>

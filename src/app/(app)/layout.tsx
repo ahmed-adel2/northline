@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function StaffLayout({ children }: Readonly<{ children: ReactNode }>) {
   const session = await getSession();
-  const canManageRequests = session.role === "owner" || session.role === "receptionist";
+  const canManageRequests = session.role === "owner" || session.role === "receptionist" || session.role === "visitor";
   const [dueTasks, requestCount] = await Promise.all([
     getDueTaskCount(),
     canManageRequests ? getOpenRequestCount() : Promise.resolve(undefined),

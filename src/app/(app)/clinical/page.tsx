@@ -1,12 +1,12 @@
 import { isNull } from "drizzle-orm";
-import { requirePerm } from "@/lib/auth";
+import { can, requireViewAccess } from "@/lib/auth";
 import { getDb, patients, toothFindings } from "@/db";
 import { ClinicalClient } from "./clinical-client";
 
 export const metadata = { title: "Odontogram & Tooth Chart — Northline Dental Clinic" };
 
 export default async function ClinicalPage() {
-  await requirePerm("clinical:write");
+  const session = await requireViewAccess("clinical:write");
   const db = getDb();
 
   const [patientsRows, findingsRows] = await Promise.all([
@@ -27,6 +27,7 @@ export default async function ClinicalPage() {
     <ClinicalClient
       patients={patientsRows}
       initialFindings={findingsRows}
+      canWrite={can(session.role, "clinical:write")}
     />
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PermissionActionLink } from "@/components/internal/permission-action-link";
 import { and, count, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { getDb, patients } from "@/db";
@@ -21,7 +22,7 @@ export default async function Patients({
 }: {
   searchParams: Promise<{ q?: string; s?: string; p?: string }>;
 }) {
-  await getSession();
+  const session = await getSession();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
   const s = FILTERS.includes(sp.s as (typeof FILTERS)[number])
@@ -79,7 +80,7 @@ export default async function Patients({
       {/* ── Page Header ───────────────────────────────────── */}
       <div className="page-header">
         <div>
-          <div className="page-header-tag">
+          <div className="page-header-tag ml-3">
             <span>Electronic Dental Records</span>
           </div>
           <h1>Patient Directory</h1>
@@ -88,7 +89,7 @@ export default async function Patients({
           </p>
         </div>
         <div className="header-actions">
-          <Link href="/patients/new" className="button button-primary">
+          <PermissionActionLink href="/patients/new" disabled={session.role === "visitor"} className="button button-primary">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -105,7 +106,7 @@ export default async function Patients({
               <line x1="23" y1="11" x2="17" y2="11" />
             </svg>
             <span>+ New patient</span>
-          </Link>
+          </PermissionActionLink>
         </div>
       </div>
 
@@ -215,9 +216,9 @@ export default async function Patients({
                 ? "Try adjusting your search terms or clearing the filter."
                 : "Get started by registering the first patient file."}
             </p>
-            <Link href="/patients/new" className="button button-primary">
+            <PermissionActionLink href="/patients/new" disabled={session.role === "visitor"} className="button button-primary">
               + Register first patient
-            </Link>
+            </PermissionActionLink>
           </div>
         </div>
       ) : (

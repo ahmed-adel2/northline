@@ -1,5 +1,5 @@
 import { desc, eq } from "drizzle-orm";
-import { getSession } from "@/lib/auth";
+import { can, getSession } from "@/lib/auth";
 import { getDb, inventoryItems, inventoryMovements } from "@/db";
 import { InventoryClient } from "./inventory-client";
 import { InventoryMovementLog } from "./inventory-movement-log";
@@ -7,7 +7,8 @@ import { InventoryMovementLog } from "./inventory-movement-log";
 export const metadata = { title: "Dental Inventory — Northline Dental Clinic" };
 
 export default async function InventoryPage() {
-  await getSession();
+  const session = await getSession();
+  const canWrite = can(session.role, "inventory:write");
   const db = getDb();
   const [itemsRows, movementRows] = await Promise.all([
     db.select().from(inventoryItems).orderBy(desc(inventoryItems.createdAt)),
@@ -31,9 +32,10 @@ export default async function InventoryPage() {
 
   return (
     <>
-      <InventoryClient initialItems={itemsRows} />
+      <InventoryClient initialItems={itemsRows} canWrite={canWrite} />
       <InventoryMovementLog
         items={itemsRows}
+        canWrite={canWrite}
         movements={movementRows.map((movement) => ({
           ...movement,
           occurredAtIso: movement.occurredAt.toISOString(),

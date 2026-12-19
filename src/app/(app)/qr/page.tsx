@@ -7,7 +7,7 @@ import { QrClient, type ArrivalItem } from "./qr-client";
 export const metadata = { title: "QR Access & Check-in — Northline Dental Clinic" };
 
 export default async function QRCodesPage() {
-  await getSession();
+  const session = await getSession();
   const db = getDb();
 
   const [arrivalRows, patientRows] = await Promise.all([
@@ -63,5 +63,5 @@ export default async function QRCodesPage() {
     };
   });
 
-  return <QrClient arrivals={arrivals} />;
+  return <QrClient arrivals={arrivals} canManage={session.role !== "visitor"} />;
 }

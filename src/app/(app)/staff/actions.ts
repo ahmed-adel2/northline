@@ -17,7 +17,11 @@ const lines = (formData: FormData, key: string) => {
 export async function createStaffMember(formData: FormData) {
   const s = await requirePerm("staff:write");
   const fullName = str(formData, "fullName");
-  const roleType = str(formData, "roleType"); // 'doctor' | 'support'
+  const requestedRole = str(formData, "roleType");
+  if (requestedRole !== "doctor" && requestedRole !== "support" && requestedRole !== "visitor") {
+    throw new Error("Choose a valid application role.");
+  }
+  const roleType = requestedRole;
   const specialty = opt(formData, "specialty");
   const supportRole = opt(formData, "supportRole");
   const email = opt(formData, "email");
@@ -29,8 +33,8 @@ export async function createStaffMember(formData: FormData) {
     .insert(staffMembers)
     .values({
       fullName,
-      role: roleType === "doctor" ? "dentist" : "receptionist",
-      specialty: roleType === "doctor" ? specialty : (supportRole || "Support Staff"),
+      role: roleType === "doctor" ? "dentist" : roleType === "visitor" ? "visitor" : "receptionist",
+      specialty: roleType === "doctor" ? specialty : roleType === "visitor" ? null : (supportRole || "Support Staff"),
       publicTitle: roleType === "doctor" ? opt(formData, "publicTitle") : null,
       experience: roleType === "doctor" ? opt(formData, "experience") : null,
       availability: roleType === "doctor" ? opt(formData, "availability") : null,
@@ -61,13 +65,29 @@ export async function updateStaffProfile(id: string, formData: FormData) {
     throw new Error("Staff member not found.");
   }
 
-  const isDoctor = before.role === "dentist" || before.role === "owner";
+  const requestedRole = str(formData, "roleType");
+  if (requestedRole !== "doctor" && requestedRole !== "support" && requestedRole !== "visitor") {
+    throw new Error("Choose a valid application role.");
+  }
+  const role = requestedRole === "doctor"
+    ? before.role === "owner" ? "owner" : "dentist"
+    : requestedRole === "visitor" ? "visitor" : "receptionist";
+  const isDoctor = requestedRole === "doctor";
 
   const [updated] = await db
     .update(staffMembers)
     .set(
-      isDoctor
+      requestedRole === "visitor"
         ? {
+            role,
+            fullName: str(formData, "fullName"),
+            email: opt(formData, "email"),
+            phone: opt(formData, "phone"),
+            updatedAt: new Date(),
+          }
+        : isDoctor
+        ? {
+            role,
             fullName: str(formData, "fullName"),
             specialty: opt(formData, "specialty"),
             publicTitle: opt(formData, "publicTitle"),
@@ -82,6 +102,7 @@ export async function updateStaffProfile(id: string, formData: FormData) {
             updatedAt: new Date(),
           }
         : {
+            role,
             fullName: str(formData, "fullName"),
             specialty: opt(formData, "supportRole") || opt(formData, "specialty") || "Support Staff",
             email: opt(formData, "email"),

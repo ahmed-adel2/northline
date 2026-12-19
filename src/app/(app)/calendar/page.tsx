@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { PermissionActionLink } from "@/components/internal/permission-action-link";
 import { and, asc, between, eq, sql } from "drizzle-orm";
-import { getSession } from "@/lib/auth";
+import { can, getSession } from "@/lib/auth";
 import { appointments, getDb, patients, staffMembers } from "@/db";
 import { setAppointmentStatus } from "./actions";
 import { addDays, fmtDate, fmtMoney, fmtTime, patientCode, todayISO } from "@/lib/format";
@@ -22,7 +23,8 @@ export default async function Calendar({
 }: {
   searchParams: Promise<{ d?: string; doc?: string }>;
 }) {
-  await getSession();
+  const session = await getSession();
+  const canWrite = can(session.role, "appointments:write");
   const sp = await searchParams;
   const today = todayISO();
   const d = /^\d{4}-\d{2}-\d{2}$/.test(sp.d ?? "") ? sp.d! : today;
@@ -85,7 +87,7 @@ export default async function Calendar({
           </p>
         </div>
         <div className="header-actions">
-          <Link href={`/calendar/new?d=${d}`} className="button button-primary">
+          <PermissionActionLink href={`/calendar/new?d=${d}`} disabled={!canWrite} className="button button-primary">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -104,7 +106,7 @@ export default async function Calendar({
               <line x1="10" y1="16" x2="14" y2="16" />
             </svg>
             <span>+ Book appointment</span>
-          </Link>
+          </PermissionActionLink>
         </div>
       </div>
 
@@ -200,9 +202,9 @@ export default async function Calendar({
             </svg>
             <h3>No appointments for {fmtDate(d)}</h3>
             <p>Treatment rooms are open and available for bookings.</p>
-            <Link className="button button-primary" href={`/calendar/new?d=${d}`}>
+            <PermissionActionLink className="button button-primary" href={`/calendar/new?d=${d}`} disabled={!canWrite}>
               + Book an appointment
-            </Link>
+            </PermissionActionLink>
           </div>
         </div>
       ) : (
@@ -273,6 +275,8 @@ export default async function Calendar({
                     {(NEXT[a.status] ?? []).map((n) => (
                       <form key={n.to} action={setAppointmentStatus.bind(null, a.id, n.to)}>
                         <button
+                          disabled={!canWrite}
+                          title={!canWrite ? "Read-only access" : undefined}
                           className={`button ${
                             n.to === NEXT[a.status][0].to
                               ? "button-primary"
@@ -285,15 +289,16 @@ export default async function Calendar({
                     ))}
                     {["scheduled", "confirmed", "checked-in"].includes(a.status) && (
                       <form action={setAppointmentStatus.bind(null, a.id, "no-show")}>
-                        <button className="button button-secondary">No-show</button>
+                        <button className="button button-secondary" disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined}>No-show</button>
                       </form>
                     )}
-                    <Link
+                    <PermissionActionLink
                       href={`/calendar/${a.id}`}
                       className="button button-secondary"
+                      disabled={!canWrite}
                     >
                       Edit / Move
-                    </Link>
+                    </PermissionActionLink>
                   </div>
                 </li>
               ))}

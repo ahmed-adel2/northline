@@ -14,12 +14,14 @@ type InvoiceDateRange = "last-week" | "last-month" | "all-time";
 
 function InvoiceRowActions({
   invoice,
+  canWrite,
   onEdit,
   onPrint,
   onRecordPayment,
   onDelete,
 }: {
   invoice: Invoice;
+  canWrite: boolean;
   onEdit: () => void;
   onPrint: () => void;
   onRecordPayment: () => void;
@@ -108,18 +110,18 @@ function InvoiceRowActions({
           aria-label={`Actions for invoice ${invoice.invoiceNo}`}
           style={{ position: "fixed", top: menuPosition.top, left: menuPosition.left, right: "auto", bottom: "auto" }}
         >
-          <button type="button" className="button button-secondary" onClick={() => { setOpen(false); onEdit(); }}>
+          <button type="button" className="button button-secondary" disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined} onClick={() => { setOpen(false); onEdit(); }}>
             Edit
           </button>
           <button type="button" className="button button-secondary" onClick={() => { setOpen(false); onPrint(); }}>
             Print
           </button>
           {parseFloat(invoice.balance) > 0 && (
-            <button type="button" className="button button-primary" onClick={() => { setOpen(false); onRecordPayment(); }}>
+            <button type="button" className="button button-primary" disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined} onClick={() => { setOpen(false); onRecordPayment(); }}>
               Confirm payment
             </button>
           )}
-          <button type="button" className="button button-secondary actions-menu-delete" onClick={() => { setOpen(false); onDelete(); }}>
+          <button type="button" className="button button-secondary actions-menu-delete" disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined} onClick={() => { setOpen(false); onDelete(); }}>
             Delete
           </button>
         </div>,
@@ -134,11 +136,13 @@ export function InvoicesClient({
   patients,
   doctors,
   clinicName,
+  canWrite,
 }: {
   initialInvoices: Invoice[];
   patients: Array<{ id: string; name: string }>;
   doctors: Array<{ id: string; name: string; active: boolean }>;
   clinicName: string;
+  canWrite: boolean;
 }) {
   const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices);
   const [search, setSearch] = useState("");
@@ -416,7 +420,7 @@ export function InvoicesClient({
           </p>
         </div>
         <div className="header-actions">
-          <button type="button" className="button button-primary" onClick={() => { setCreateError(""); setIsModalOpen(true); }}>
+          <button type="button" className="button button-primary" onClick={() => { setCreateError(""); setIsModalOpen(true); }} disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined}>
             <span>New invoice</span> <ArrowUpRight />
           </button>
         </div>
@@ -544,6 +548,7 @@ export function InvoicesClient({
                 <td data-label="Actions">
                   <InvoiceRowActions
                     invoice={inv}
+                    canWrite={canWrite}
                     onEdit={() => openEditInvoice(inv)}
                     onPrint={() => handlePrintInvoice(inv)}
                     onRecordPayment={() => {

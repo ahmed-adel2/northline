@@ -19,6 +19,7 @@ type ReimbursementRow = Pick<InsuranceReimbursement, "id" | "claimId" | "paidDat
 
 function InsuranceClaimActions({
   claim,
+  canWrite,
   canApprove,
   canDelete,
   onEdit,
@@ -26,6 +27,7 @@ function InsuranceClaimActions({
   onDelete,
 }: {
   claim: InsuranceClaim;
+  canWrite: boolean;
   canApprove: boolean;
   canDelete: boolean;
   onEdit: () => void;
@@ -115,19 +117,19 @@ function InsuranceClaimActions({
           aria-label={`Actions for claim ${claim.claimNo}`}
           style={{ position: "fixed", top: menuPosition.top, left: menuPosition.left, right: "auto", bottom: "auto" }}
         >
-          <button type="button" className="button button-secondary" onClick={() => { setOpen(false); onEdit(); }}>
+          <button type="button" className="button button-secondary" disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined} onClick={() => { setOpen(false); onEdit(); }}>
             Edit
           </button>
           {canApprove && (
-            <button type="button" className="button button-primary" onClick={() => { setOpen(false); onApprove(); }}>
+            <button type="button" className="button button-primary" disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined} onClick={() => { setOpen(false); onApprove(); }}>
               Approve
             </button>
           )}
           <button
             type="button"
             className="button button-secondary actions-menu-delete"
-            disabled={!canDelete}
-            title={canDelete ? undefined : "Claims with recorded reimbursements cannot be deleted"}
+            disabled={!canWrite || !canDelete}
+            title={!canWrite ? "Read-only access" : canDelete ? undefined : "Claims with recorded reimbursements cannot be deleted"}
             onClick={() => { setOpen(false); onDelete(); }}
           >
             Delete
@@ -143,12 +145,16 @@ export function InsuranceClient({
   initialClaims,
   patients,
   initialReimbursements,
+  canViewReimbursements,
   canManageReimbursements,
+  canWrite,
 }: {
   initialClaims: InsuranceClaim[];
   patients: Array<{ id: string; name: string }>;
   initialReimbursements: ReimbursementRow[];
+  canViewReimbursements: boolean;
   canManageReimbursements: boolean;
+  canWrite: boolean;
 }) {
   const router = useRouter();
   const [claims, setClaims] = useState<InsuranceClaim[]>(initialClaims);
@@ -232,7 +238,7 @@ export function InsuranceClient({
         claim.rejectionReason ?? "",
         claim.notes ?? "",
       ];
-      const referenceHistory = canManageReimbursements
+      const referenceHistory = canViewReimbursements
         ? reimbursementsByClaim.get(claim.id) ?? []
         : [];
       return referenceHistory.length > 0
@@ -437,7 +443,7 @@ export function InsuranceClient({
           <p className="page-header-sub">{claims.length} claims on file · Claim status is recorded here; insurer submissions are not automated.</p>
         </div>
         <div className="header-actions">
-          <button type="button" className="button button-primary" onClick={() => setIsModalOpen(true)}>
+          <button type="button" className="button button-primary" onClick={() => setIsModalOpen(true)} disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined}>
             <span>New claim</span> <ArrowUpRight />
           </button>
         </div>
@@ -462,7 +468,7 @@ export function InsuranceClient({
       </div>
       {actionError && <p role="alert" className="m-error">{actionError}</p>}
 
-      {canManageReimbursements && (
+      {(canManageReimbursements || canViewReimbursements) && (
         <section className="card">
           <div className="card-header">
             <div>
@@ -471,6 +477,7 @@ export function InsuranceClient({
             </div>
           </div>
           <form onSubmit={handleRecordReimbursement} className="modal-body">
+           <fieldset disabled={!canManageReimbursements} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
             <div className="modal-grid-2">
               <div className="modal-field">
                 <label htmlFor="reimbursement-claim">Approved claim</label>
@@ -498,9 +505,10 @@ export function InsuranceClient({
             {eligibleClaims.length === 0 && <p role="status">No approved claims have an outstanding reimbursement balance.</p>}
             {reimbursementError && <p role="alert" className="m-error">{reimbursementError}</p>}
             {reimbursementSuccess && <p role="status" className="m-success">{reimbursementSuccess}</p>}
-            <button type="submit" className="button button-primary" disabled={reimbursementSaving || eligibleClaims.length === 0}>
+            <button type="submit" className="button button-primary" disabled={!canManageReimbursements || reimbursementSaving || eligibleClaims.length === 0} title={!canManageReimbursements ? "Read-only access" : undefined}>
               {reimbursementSaving ? "Recording…" : "Record received payment"}
             </button>
+           </fieldset>
           </form>
 
         </section>
@@ -574,7 +582,7 @@ export function InsuranceClient({
               <th>Claimed (EGP)</th>
               <th>Approved (EGP)</th>
               <th>Status</th>
-              {canManageReimbursements && <th>References</th>}
+              {canViewReimbursements && <th>References</th>}
               <th>Action</th>
             </tr>
           </thead>
@@ -595,7 +603,7 @@ export function InsuranceClient({
                 <td data-label="Status">
                   <span className={`badge badge-claim-${c.status}`}>{c.status}</span>
                 </td>
-                {canManageReimbursements && (
+                {canViewReimbursements && (
                   <td data-label="References">
                     <button
                       type="button"
@@ -610,6 +618,7 @@ export function InsuranceClient({
                 <td data-label="Action">
                   <InsuranceClaimActions
                     claim={c}
+                    canWrite={canWrite}
                     canApprove={!["approved", "partial", "rejected"].includes(c.status)}
                     canDelete={(reimbursementsByClaim.get(c.id)?.length ?? 0) === 0}
                     onEdit={() => openEditClaim(c)}

@@ -14,6 +14,8 @@ type Reservation = {
   notes: string | null;
   requestedDate: string;
   requestedTime: string;
+  preferredDoctorId: string | null;
+  preferredDoctorName: string | null;
 };
 
 type Cancellation = {
@@ -27,9 +29,11 @@ type Cancellation = {
 function ReservationCard({
   reservation,
   doctors,
+  canManage,
 }: {
   reservation: Reservation;
   doctors: Array<{ id: string; fullName: string }>;
+  canManage: boolean;
 }) {
   const [confirmState, confirmAction, confirming] = useActionState<FormState, FormData>(
     confirmAppointmentReservation,
@@ -48,15 +52,17 @@ function ReservationCard({
           {reservation.phone} · {fmtDate(reservation.requestedDate)} at {fmtTime(reservation.requestedTime)}
         </p>
         <p style={{ margin: "0.35rem 0" }}>Visit reason: {reservation.visitReason}</p>
+        {reservation.preferredDoctorName && <p style={{ margin: "0.35rem 0" }}>Preferred dentist: {reservation.preferredDoctorName}</p>}
         {reservation.notes && <p style={{ margin: "0.35rem 0", whiteSpace: "pre-wrap" }}>Patient note: {reservation.notes}</p>}
       </div>
 
       <form action={confirmAction} style={{ display: "grid", gap: "0.75rem" }}>
         <input type="hidden" name="reservationId" value={reservation.id} />
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.75rem" }}>
+        <fieldset disabled={!canManage} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
+         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.75rem" }}>
           <label>
             Dentist
-            <select className="modal-select" name="doctorId" defaultValue="">
+            <select className="modal-select" name="doctorId" defaultValue={reservation.preferredDoctorId ?? ""}>
               <option value="">Assign later</option>
               {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.fullName}</option>)}
             </select>
@@ -71,27 +77,30 @@ function ReservationCard({
           </label>
         </div>
         {confirmState.error && <p className="m-error" role="alert">{confirmState.error}</p>}
-        <button className="button button-primary" type="submit" disabled={confirming}>
+        <button className="button button-primary" type="submit" disabled={!canManage || confirming} title={!canManage ? "Read-only access" : undefined}>
           {confirming ? "Confirming…" : "Confirm appointment"}
         </button>
+        </fieldset>
       </form>
 
       <form action={declineAction} style={{ display: "grid", gap: "0.65rem" }}>
         <input type="hidden" name="reservationId" value={reservation.id} />
-        <label>
+        <fieldset disabled={!canManage} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
+         <label>
           Decline note (optional)
           <input className="modal-input" name="reason" maxLength={300} placeholder="A brief reason for the patient" />
         </label>
         {declineState.error && <p className="m-error" role="alert">{declineState.error}</p>}
-        <button className="button button-secondary" type="submit" disabled={declining}>
+        <button className="button button-secondary" type="submit" disabled={!canManage || declining} title={!canManage ? "Read-only access" : undefined}>
           {declining ? "Declining…" : "Decline request"}
         </button>
+        </fieldset>
       </form>
     </article>
   );
 }
 
-function CancellationCard({ cancellation }: { cancellation: Cancellation }) {
+function CancellationCard({ cancellation, canManage }: { cancellation: Cancellation; canManage: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     resolveCancellationRequest,
     { ok: false },
@@ -110,14 +119,14 @@ function CancellationCard({ cancellation }: { cancellation: Cancellation }) {
         <form action={action}>
           <input type="hidden" name="appointmentId" value={cancellation.id} />
           <input type="hidden" name="resolution" value="approve" />
-          <button className="button button-primary" type="submit" disabled={pending}>
+          <button className="button button-primary" type="submit" disabled={!canManage || pending} title={!canManage ? "Read-only access" : undefined}>
             Approve cancellation
           </button>
         </form>
         <form action={action}>
           <input type="hidden" name="appointmentId" value={cancellation.id} />
           <input type="hidden" name="resolution" value="decline" />
-          <button className="button button-secondary" type="submit" disabled={pending}>
+          <button className="button button-secondary" type="submit" disabled={!canManage || pending} title={!canManage ? "Read-only access" : undefined}>
             Keep appointment
           </button>
         </form>
@@ -130,27 +139,29 @@ export function ReservationQueueClient({
   reservations,
   cancellations,
   doctors,
+  canManage,
 }: {
   reservations: Reservation[];
   cancellations: Cancellation[];
   doctors: Array<{ id: string; fullName: string }>;
+  canManage: boolean;
 }) {
   return (
     <div style={{ display: "grid", gap: "1.5rem" }}>
       <div className="page-header">
         <div>
           <h1>Appointment requests</h1>
-          <p className="page-header-sub">Review patient requests and cancellation requests. Confirmations and decisions appear in the patient account only when the patient has opted in.</p>
+          <p className="page-header-sub">{canManage ? "Review patient requests and cancellation requests. Confirmations and decisions appear in the patient account only when the patient has opted in." : "Read-only view of pending patient booking and cancellation requests."}</p>
         </div>
       </div>
 
       <section aria-labelledby="pending-requests-title" style={{ display: "grid", gap: "0.85rem" }}>
         <div className="card-header">
-          <h2 id="pending-requests-title">New booking requests <span className="badge">{reservations.length}</span></h2>
+          <h2 id="pending-requests-title">New booking requests <span className={`badge min-h-7 ml-1 ${reservations.length > 0 ? 'text-red-600 bg-red-100' : 'bg-gray-100'}`}>{reservations.length}</span></h2>
         </div>
         {reservations.length ? (
           reservations.map((reservation) => (
-            <ReservationCard key={reservation.id} reservation={reservation} doctors={doctors} />
+          <ReservationCard key={reservation.id} reservation={reservation} doctors={doctors} canManage={canManage} />
           ))
         ) : (
           <div className="card" style={{ padding: "1.5rem" }}>
@@ -161,11 +172,11 @@ export function ReservationQueueClient({
 
       <section aria-labelledby="cancellation-requests-title" style={{ display: "grid", gap: "0.85rem" }}>
         <div className="card-header">
-          <h2 id="cancellation-requests-title">Cancellation requests <span className="badge">{cancellations.length}</span></h2>
+          <h2 id="cancellation-requests-title">Cancellation requests <span className={`badge min-h-7 ml-1 ${cancellations.length > 0 ? 'text-red-600 bg-red-100' : 'bg-gray-100'}`}>{cancellations.length}</span></h2>
         </div>
         {cancellations.length ? (
           cancellations.map((cancellation) => (
-            <CancellationCard key={cancellation.id} cancellation={cancellation} />
+          <CancellationCard key={cancellation.id} cancellation={cancellation} canManage={canManage} />
           ))
         ) : (
           <div className="card" style={{ padding: "1.5rem" }}>

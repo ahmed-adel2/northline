@@ -15,10 +15,12 @@ export function StaffClient({
   initialStaff,
   initialMonth,
   initialSalaries,
+  readOnly = false,
 }: {
   initialStaff: Staff[];
   initialMonth: string;
   initialSalaries: DoctorMonthlySalary[];
+  readOnly?: boolean;
 }) {
   const [staffList, setStaffList] = useState<Staff[]>(initialStaff);
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
@@ -30,7 +32,7 @@ export function StaffClient({
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
 
   const [newName, setNewName] = useState("");
-  const [newRoleType, setNewRoleType] = useState<"doctor" | "support">("doctor");
+  const [newRoleType, setNewRoleType] = useState<"doctor" | "support" | "visitor">("doctor");
   const [newSpecialty, setNewSpecialty] = useState("");
   const [newSupportRole, setNewSupportRole] = useState("Dental Assistant");
   const [newEmail, setNewEmail] = useState("");
@@ -46,6 +48,7 @@ export function StaffClient({
 
   const doctors = staffList.filter((s) => s.role === "dentist" || s.role === "owner");
   const supportPersonnel = staffList.filter((s) => s.role === "receptionist");
+  const visitorPersonnel = staffList.filter((s) => s.role === "visitor");
 
   const handleMonthChange = async (month: string) => {
     setSelectedMonth(month);
@@ -113,7 +116,7 @@ export function StaffClient({
     const isDoctor = staff.role === "dentist" || staff.role === "owner";
     setEditingStaffId(staff.id);
     setNewName(staff.fullName);
-    setNewRoleType(isDoctor ? "doctor" : "support");
+    setNewRoleType(isDoctor ? "doctor" : staff.role === "visitor" ? "visitor" : "support");
     setNewSpecialty(staff.specialty ?? "");
     setNewSupportRole(staff.specialty ?? "Receptionist");
     setNewEmail(staff.email ?? "");
@@ -183,7 +186,7 @@ export function StaffClient({
           <p className="page-header-sub">{doctors.length} doctors · {supportPersonnel.length} support personnel · Synced to database</p>
         </div>
         <div className="header-actions">
-          <button type="button" className="button button-primary" onClick={openAddModal}>
+          <button type="button" className="button button-primary" onClick={openAddModal} disabled={readOnly} title={readOnly ? "Read-only access" : undefined}>
             <span>Add staff member</span> <ArrowUpRight />
           </button>
         </div>
@@ -209,9 +212,10 @@ export function StaffClient({
                   <button
                     type="button"
                     className={`badge badge-${doc.active ? "active" : "inactive"}`}
-                    style={{ marginLeft: "auto", cursor: "pointer", border: "1px solid" }}
+                    style={{ marginLeft: "auto", cursor: readOnly ? "not-allowed" : "pointer", border: "1px solid" }}
                     onClick={() => handleToggleStatus(doc.id, doc.active)}
-                    title="Click to toggle status"
+                    disabled={readOnly}
+                    title={readOnly ? "Read-only access" : "Click to toggle status"}
                   >
                     {doc.active ? "active" : "inactive"} ↺
                   </button>
@@ -246,6 +250,8 @@ export function StaffClient({
                   type="button"
                   className="button button-primary"
                   onClick={() => openEditModal(doc)}
+                  disabled={readOnly}
+                  title={readOnly ? "Read-only access" : undefined}
                 >
                   Edit public profile
                 </button>
@@ -275,9 +281,10 @@ export function StaffClient({
                   <button
                     type="button"
                     className={`badge badge-${staff.active ? "active" : "inactive"}`}
-                    style={{ marginLeft: "auto", cursor: "pointer", border: "1px solid" }}
+                    style={{ marginLeft: "auto", cursor: readOnly ? "not-allowed" : "pointer", border: "1px solid" }}
                     onClick={() => handleToggleStatus(staff.id, staff.active)}
-                    title="Click to toggle status"
+                    disabled={readOnly}
+                    title={readOnly ? "Read-only access" : "Click to toggle status"}
                   >
                     {staff.active ? "active" : "inactive"} ↺
                   </button>
@@ -306,6 +313,8 @@ export function StaffClient({
                   type="button"
                   className="button button-primary"
                   onClick={() => openEditModal(staff)}
+                  disabled={readOnly}
+                  title={readOnly ? "Read-only access" : undefined}
                 >
                   Edit profile
                 </button>
@@ -313,6 +322,44 @@ export function StaffClient({
             );
           })}
         </div>
+      </section>
+
+      <section style={{ marginTop: "1.5rem" }}>
+        <h2 className="section-heading">Read-only Visitors</h2>
+        {visitorPersonnel.length === 0 ? (
+          <p className="m-empty">No visitor accounts have been assigned.</p>
+        ) : (
+          <div className="team-grid">
+            {visitorPersonnel.map((visitor) => (
+              <article key={visitor.id} className="team-card card">
+                <div className="team-card-header">
+                  <div className="team-avatar" style={{ background: "var(--clinic-ground)", color: "var(--clinic-muted)" }}>
+                    {visitor.fullName.split(" ").map((part) => part[0]).join("").slice(0, 2)}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <span className="team-name">{visitor.fullName}</span>
+                    <span className="team-specialty">Read-only application access</span>
+                  </div>
+                  <span className={`badge badge-${visitor.active ? "active" : "inactive"}`}>
+                    {visitor.active ? "active" : "inactive"}
+                  </span>
+                </div>
+                <dl className="team-facts">
+                  <div><dt>Email</dt><dd>{visitor.email || "—"}</dd></div>
+                  <div><dt>Role</dt><dd>Visitor</dd></div>
+                </dl>
+                <div className="header-actions">
+                  <button type="button" className="button button-secondary" onClick={() => handleToggleStatus(visitor.id, visitor.active)} disabled={readOnly} title={readOnly ? "Read-only access" : undefined}>
+                    {visitor.active ? "Deactivate" : "Activate"}
+                  </button>
+                  <button type="button" className="button button-primary" onClick={() => openEditModal(visitor)} disabled={readOnly} title={readOnly ? "Read-only access" : undefined}>
+                    Edit access
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Monthly Doctor Salaries */}
@@ -339,7 +386,8 @@ export function StaffClient({
               type="button"
               className="button button-primary"
               onClick={handleCalculateSalaries}
-              disabled={calculatingSalaries || loadingSalaries}
+              disabled={readOnly || calculatingSalaries || loadingSalaries}
+              title={readOnly ? "Read-only access" : undefined}
             >
               {calculatingSalaries ? "Calculating..." : "Calculate & Save Salaries"}
             </button>
@@ -413,7 +461,7 @@ export function StaffClient({
             </div>
             <form onSubmit={handleSaveStaff} style={{ display: "contents" }}>
               <div className="modal-body">
-                {!editingStaffId && (
+                {(
                   <div className="modal-field">
                     <label>Staff Classification</label>
                     <div className="modal-role-segmented">
@@ -434,6 +482,15 @@ export function StaffClient({
                           onChange={() => setNewRoleType("support")}
                         />
                         <span>📋 Support Personnel</span>
+                      </label>
+                      <label className={`modal-role-option ${newRoleType === "visitor" ? "active" : ""}`}>
+                        <input
+                          type="radio"
+                          name="roleType"
+                          checked={newRoleType === "visitor"}
+                          onChange={() => setNewRoleType("visitor")}
+                        />
+                        <span>Read-only Visitor</span>
                       </label>
                     </div>
                   </div>
@@ -585,7 +642,7 @@ export function StaffClient({
                       />
                     </div>
                   </>
-                ) : (
+                ) : newRoleType === "support" ? (
                   <div className="modal-field">
                     <label>
                       Practice Assignment / Role
@@ -603,6 +660,8 @@ export function StaffClient({
                       <option>Practice Administrator</option>
                     </select>
                   </div>
+                ) : (
+                  <p className="page-header-sub">Can view all staff pages and clinic data. Cannot create, edit, or change records.</p>
                 )}
 
                 <div className="modal-grid-2">

@@ -34,9 +34,11 @@ const MOVEMENT_LABELS: Record<string, string> = {
 export function InventoryMovementLog({
   items,
   movements,
+  canWrite,
 }: {
   items: InventoryItem[];
   movements: MovementRow[];
+  canWrite: boolean;
 }) {
   const router = useRouter();
   const [movementType, setMovementType] = useState("received");
@@ -117,6 +119,7 @@ export function InventoryMovementLog({
         </div>
       </div>
       <form onSubmit={handleSubmit} className="modal-body">
+       <fieldset disabled={!canWrite} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
         <div className="modal-grid-2">
           <div className="modal-field">
             <label htmlFor="movement-item">Inventory item</label>
@@ -168,10 +171,11 @@ export function InventoryMovementLog({
         </div>
         {error && <p role="alert" className="m-error">{error}</p>}
         {success && <p role="status" className="m-success">{success}</p>}
-        <button type="submit" className="button button-primary" disabled={!hasItems || saving}>
+        <button type="submit" className="button button-primary" disabled={!canWrite || !hasItems || saving} title={!canWrite ? "Read-only access" : undefined}>
           {saving ? "Saving movement…" : "Record movement"}
         </button>
         {!hasItems && <p role="status">Add an inventory item before recording stock movements.</p>}
+       </fieldset>
       </form>
 
       <div className="history-export-toolbar">

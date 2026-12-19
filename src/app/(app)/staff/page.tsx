@@ -1,12 +1,12 @@
 import { desc, eq } from "drizzle-orm";
-import { requirePerm } from "@/lib/auth";
+import { requireViewAccess } from "@/lib/auth";
 import { doctorMonthlySalaries, getDb, staffMembers } from "@/db";
 import { StaffClient } from "./staff-client";
 
 export const metadata = { title: "Staff & Doctors — Northline Dental Clinic" };
 
 export default async function StaffPage() {
-  await requirePerm("staff:read");
+  const session = await requireViewAccess("staff:read");
   const db = getDb();
   const currentMonth = new Date().toISOString().slice(0, 7);
 
@@ -23,6 +23,7 @@ export default async function StaffPage() {
       initialStaff={rows}
       initialMonth={currentMonth}
       initialSalaries={initialSalaries}
+      readOnly={session.role === "visitor"}
     />
   );
 }

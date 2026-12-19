@@ -123,7 +123,7 @@ function InventoryItemActions({
   );
 }
 
-export function InventoryClient({ initialItems }: { initialItems: InventoryItem[] }) {
+export function InventoryClient({ initialItems, canWrite }: { initialItems: InventoryItem[]; canWrite: boolean }) {
   const router = useRouter();
   const items = initialItems;
   const [search, setSearch] = useState("");
@@ -267,7 +267,7 @@ export function InventoryClient({ initialItems }: { initialItems: InventoryItem[
           <p className="page-header-sub">Biomaterials, restorative composites, instruments, and reorder thresholds synced to Database</p>
         </div>
         <div className="header-actions">
-          <button type="button" className="button button-primary" onClick={() => setIsAddModalOpen(true)}>
+          <button type="button" className="button button-primary" onClick={() => setIsAddModalOpen(true)} disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined}>
             <span>Add inventory item</span> <ArrowUpRight />
           </button>
         </div>
@@ -348,7 +348,7 @@ export function InventoryClient({ initialItems }: { initialItems: InventoryItem[
                 <td data-label="Action">
                   <InventoryItemActions
                     item={item}
-                    disabled={submitting}
+                    disabled={!canWrite || submitting}
                     onEdit={() => openEditItem(item)}
                     onDelete={() => void handleDeleteItem(item)}
                   />
@@ -360,7 +360,7 @@ export function InventoryClient({ initialItems }: { initialItems: InventoryItem[
       </div>
 
       {/* Add Item Modal */}
-      {isAddModalOpen && (
+      {canWrite && isAddModalOpen && (
         <div className="modal-backdrop" onClick={() => setIsAddModalOpen(false)}>
           <div className="modal-card modal-card-lg" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header-strip">
@@ -503,7 +503,7 @@ export function InventoryClient({ initialItems }: { initialItems: InventoryItem[
         </div>
       )}
 
-      {editModalItem && (
+      {canWrite && editModalItem && (
         <div className="modal-backdrop" onClick={() => setEditModalItem(null)}>
           <div className="modal-card modal-card-lg" onClick={(event) => event.stopPropagation()}>
             <div className="modal-header-strip">

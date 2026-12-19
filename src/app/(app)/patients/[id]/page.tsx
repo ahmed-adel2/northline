@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PermissionActionLink } from "@/components/internal/permission-action-link";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/internal/confirm-button";
@@ -214,7 +215,7 @@ export default async function PatientDetail({ params }: { params: Promise<{ id: 
       <div className="page-header">
         <div>
           <Link href="/patients" className="back-link">← Return to patient directory</Link>
-          <div className="page-header-tag" style={{ marginTop: "0.4rem" }}>
+          <div className="page-header-tag ml-3" style={{ marginTop: "0.4rem" }}>
             <span>Electronic Dental Record</span>
           </div>
           <h1>{p.fullName}</h1>
@@ -223,35 +224,35 @@ export default async function PatientDetail({ params }: { params: Promise<{ id: 
           </p>
         </div>
         <div className="header-actions">
-          <Link className="button button-primary" href={`/calendar/new?patient=${p.id}`}>
+          <PermissionActionLink className="button button-primary" href={`/calendar/new?patient=${p.id}`} disabled={session.role === "visitor"}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline-icon" aria-hidden="true">
               <rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
             </svg>
             <span>Book visit</span>
-          </Link>
-          <Link className="button button-secondary" href={`/patients/${code}/edit`}>
+          </PermissionActionLink>
+          <PermissionActionLink className="button button-secondary" href={`/patients/${code}/edit`} disabled={session.role === "visitor"}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline-icon" aria-hidden="true">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
             </svg>
             <span>Edit profile</span>
-          </Link>
+          </PermissionActionLink>
         </div>
       </div>
 
       {/* Quick Action Ribbon */}
       <div className="m-quick" style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", marginBottom: "0.5rem" }}>
-        <a className="button button-secondary" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} style={{ minHeight: "44px" }}>
+        <PermissionActionLink className="button button-secondary" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} disabled={session.role === "visitor"} disabledReason="Calling is unavailable to Visitor accounts" style={{ minHeight: "44px" }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline-icon" aria-hidden="true">
             <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
           </svg>
           <span>Call {p.phone}</span>
-        </a>
-        <a className="button button-secondary" href={waLink(p.phone)} target="_blank" rel="noopener noreferrer" style={{ minHeight: "44px" }}>
+        </PermissionActionLink>
+        <PermissionActionLink className="button button-secondary" href={waLink(p.phone)} disabled={session.role === "visitor"} disabledReason="WhatsApp is unavailable to Visitor accounts" target="_blank" rel="noopener noreferrer" style={{ minHeight: "44px" }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline-icon" aria-hidden="true">
             <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
           </svg>
           <span>WhatsApp</span>
-        </a>
+        </PermissionActionLink>
         <Link className="button button-secondary" href="/clinical" style={{ minHeight: "44px" }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline-icon" aria-hidden="true">
             <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
@@ -307,6 +308,7 @@ export default async function PatientDetail({ params }: { params: Promise<{ id: 
         approvals={approvalRows}
         canWriteClinical={canWriteClinical}
         canWritePlans={can(session.role, "treatment_plans:write")}
+        isVisitor={session.role === "visitor"}
       />
 
       {/* Appointment History */}
@@ -317,7 +319,7 @@ export default async function PatientDetail({ params }: { params: Promise<{ id: 
         </div>
         {appts.length === 0 ? (
           <p className="m-empty" style={{ margin: 0, padding: "1rem", background: "var(--clinic-ground)", borderRadius: "var(--radius-md)" }}>
-            No appointments yet. Use “Book visit” above to schedule an appointment.
+            No appointments have been recorded yet.
           </p>
         ) : (
           <ul className="m-list">
@@ -392,11 +394,12 @@ export default async function PatientDetail({ params }: { params: Promise<{ id: 
                     <strong>{item.href ? <Link href={item.href}>{item.title}</Link> : item.title}</strong>
                     <p>{item.summary}</p>
                   </div>
-                  {item.noteId && canWriteClinical && (
+                  {item.noteId && (canWriteClinical || session.role === "visitor") && (
                     <ClinicalNoteDeleteForm
                       patientId={p.id}
                       noteId={item.noteId}
                       noteDescription={`${item.title} clinical note`}
+                      readOnly={!canWriteClinical}
                     />
                   )}
                 </div>
@@ -419,11 +422,12 @@ export default async function PatientDetail({ params }: { params: Promise<{ id: 
                       <strong>{item.title}</strong>
                       <p>{item.summary}</p>
                     </div>
-                    {canWriteClinical && item.noteId && (
+                    {item.noteId && (canWriteClinical || session.role === "visitor") && (
                       <ClinicalNoteDeleteForm
                         patientId={p.id}
                         noteId={item.noteId}
                         noteDescription={`${item.title} clinical note`}
+                        readOnly={!canWriteClinical}
                       />
                     )}
                   </div>
@@ -434,10 +438,10 @@ export default async function PatientDetail({ params }: { params: Promise<{ id: 
         )}
       </section>
 
-      {can(session.role, "patients:archive") && !p.archivedAt && (
+      {!p.archivedAt && (can(session.role, "patients:archive") || session.role === "visitor") && (
         <div style={{ marginTop: "0.5rem" }}>
           <form action={archivePatient.bind(null, code)}>
-            <ConfirmButton className="button button-secondary m-danger" message={`Archive ${p.fullName}? They will be hidden from lists. Records are kept.`}>
+            <ConfirmButton className="button button-secondary m-danger" disabled={!can(session.role, "patients:archive")} title={!can(session.role, "patients:archive") ? "Read-only access" : undefined} message={`Archive ${p.fullName}? They will be hidden from lists. Records are kept.`}>
               Archive patient
             </ConfirmButton>
           </form>

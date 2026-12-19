@@ -2,14 +2,14 @@ import Link from "next/link";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { AppointmentForm } from "@/components/internal/appointment-form";
 import { getDb, patients, staffMembers } from "@/db";
-import { requirePerm } from "@/lib/auth";
+import { requireViewAccess } from "@/lib/auth";
 import { patientCode, todayISO } from "@/lib/format";
 import { createAppointment } from "../actions";
 
 export default async function NewAppointment({
   searchParams,
 }: { searchParams: Promise<{ d?: string; patient?: string }> }) {
-  await requirePerm("appointments:write");
+  const session = await requireViewAccess("appointments:write");
   const sp = await searchParams;
   const db = getDb();
   const [pts, docs] = await Promise.all([
@@ -35,6 +35,7 @@ export default async function NewAppointment({
           doctors={docs.map((d) => ({ id: d.id, label: d.name }))}
           defaults={{ apptDate: sp.d ?? todayISO(), patientId: sp.patient }}
           submitLabel="Confirm & Book Appointment"
+          readOnly={session.role === "visitor"}
         />
       </div>
     </div>

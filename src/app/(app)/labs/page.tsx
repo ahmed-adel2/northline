@@ -1,12 +1,12 @@
 import { desc, isNull, eq } from "drizzle-orm";
-import { getSession } from "@/lib/auth";
+import { can, getSession } from "@/lib/auth";
 import { getDb, labOrders, patients, staffMembers } from "@/db";
 import { LabsClient } from "./labs-client";
 
 export const metadata = { title: "Laboratory Orders — Northline Dental Clinic" };
 
 export default async function LabsPage() {
-  await getSession();
+  const session = await getSession();
   const db = getDb();
 
   const [ordersRows, patientsRows, doctorsRows] = await Promise.all([
@@ -27,6 +27,7 @@ export default async function LabsPage() {
       initialOrders={ordersRows}
       patients={patientsRows}
       doctors={doctorsRows}
+      canWrite={can(session.role, "labs:write")}
     />
   );
 }

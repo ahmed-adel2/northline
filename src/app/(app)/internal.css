@@ -937,10 +937,19 @@
     grid-template-columns: 4.5rem minmax(0, 1fr);
 }
 
+button:disabled,
 .button:disabled,
-.action-button:disabled {
+.action-button:disabled,
+.badge:disabled,
+.treatment-stage-action:disabled {
     cursor: not-allowed;
     opacity: 0.58;
+    filter: grayscale(1);
+    transform: none;
+}
+
+button.button:disabled:hover,
+button.action-button:disabled:hover {
     transform: none;
 }
 

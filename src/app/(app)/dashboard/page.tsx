@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PermissionActionLink } from "@/components/internal/permission-action-link";
 import { and, asc, count, eq, isNull, lte, ne } from "drizzle-orm";
 import { appointments, getDb, patients, staffMembers, tasks } from "@/db";
 import { getSession } from "@/lib/auth";
@@ -56,7 +57,7 @@ export default async function Dashboard() {
           </p>
         </div>
         <div className="header-actions">
-          <Link href="/patients/new" className="button button-secondary">
+          <PermissionActionLink href="/patients/new" disabled={session.role === "visitor"} className="button button-secondary">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -73,8 +74,8 @@ export default async function Dashboard() {
               <line x1="23" y1="11" x2="17" y2="11" />
             </svg>
             <span>New patient</span>
-          </Link>
-          <Link href="/calendar/new" className="button button-primary">
+          </PermissionActionLink>
+          <PermissionActionLink href="/calendar/new" disabled={session.role === "visitor"} className="button button-primary">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -93,7 +94,7 @@ export default async function Dashboard() {
               <line x1="10" y1="16" x2="14" y2="16" />
             </svg>
             <span>Book visit</span>
-          </Link>
+          </PermissionActionLink>
         </div>
       </div>
 
@@ -187,7 +188,7 @@ export default async function Dashboard() {
           <div className="kpi-body">
             <div className="kpi-label">Registered patients</div>
             <div className="kpi-value">{pts}</div>
-            <div className="kpi-micro-sub">Electronic dental records</div>
+            <div className="kpi-micro-sub ml-3">Electronic dental records</div>
           </div>
         </Link>
       </div>
@@ -227,9 +228,9 @@ export default async function Dashboard() {
                 </svg>
                 <h3>All done for today!</h3>
                 <p>No remaining visits scheduled for {fmtDate(today)}.</p>
-                <Link className="button button-primary" href="/calendar/new">
+                <PermissionActionLink className="button button-primary" href="/calendar/new" disabled={session.role === "visitor"}>
                   + Book appointment
-                </Link>
+                </PermissionActionLink>
               </div>
             ) : (
               <ul className="m-list" style={{ gridTemplateColumns: "1fr" }}>

@@ -35,10 +35,12 @@ export function TreatmentPlansClient({
   initialPlans,
   patients,
   doctors,
+  canWrite = true,
 }: {
   initialPlans: TreatmentPlan[];
   patients: PatientOption[];
   doctors: DoctorOption[];
+  canWrite?: boolean;
 }) {
   const [plans, setPlans] = useState<TreatmentPlan[]>(initialPlans);
   const [isNewPlanModalOpen, setIsNewPlanModalOpen] = useState(false);
@@ -338,7 +340,7 @@ export function TreatmentPlansClient({
           <p className="page-header-sub">Multi-phase dental restorations, staged appointments, and patient financial consent</p>
         </div>
         <div className="header-actions">
-          <button type="button" className="button button-primary" onClick={openNewPlan}>
+          <button type="button" className="button button-primary" onClick={openNewPlan} disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined}>
             <span>New plan</span> <ArrowUpRight />
           </button>
         </div>
@@ -473,6 +475,8 @@ export function TreatmentPlansClient({
             <button
               type="button"
               className="button button-primary"
+              disabled={!canWrite}
+              title={!canWrite ? "Read-only access" : undefined}
               onClick={() => {
                 if (selectedPatient) setNewPatientId(selectedPatient.id);
                 openNewPlan();
@@ -566,9 +570,10 @@ export function TreatmentPlansClient({
                           >
                             {isExpanded ? "Hide procedures" : `View procedures (${items.length})`}
                           </button>
-                          {paidNum < totalNum && (
-                            <button
+                          {paidNum < totalNum && <button
                               type="button"
+                              disabled={!canWrite}
+                              title={!canWrite ? "Read-only access" : undefined}
                               onClick={() => {
                                 setPaymentPlan(plan);
                                 setPaymentAmount(String(totalNum - paidNum));
@@ -576,10 +581,11 @@ export function TreatmentPlansClient({
                               }}
                             >
                               Record payment
-                            </button>
-                          )}
+                            </button>}
                           <button
                             type="button"
+                            disabled={!canWrite}
+                            title={!canWrite ? "Read-only access" : undefined}
                             onClick={() => {
                               openAddStage(plan);
                               setOpenActionsPlanId(null);
@@ -590,7 +596,8 @@ export function TreatmentPlansClient({
                           <button
                             type="button"
                             className="treatment-plan-menu-delete"
-                            disabled={submitting}
+                            disabled={!canWrite || submitting}
+                            title={!canWrite ? "Read-only access" : undefined}
                             onClick={() => void handleDeletePlan(plan)}
                           >
                             Delete plan
@@ -623,9 +630,10 @@ export function TreatmentPlansClient({
                               <button
                                 type="button"
                                 className={`badge badge-${item.status} treatment-stage-status`}
-                                style={{ cursor: "pointer", border: "1px solid" }}
+                                style={{ cursor: canWrite ? "pointer" : "not-allowed", border: "1px solid" }}
+                                disabled={!canWrite}
+                                title={!canWrite ? "Read-only access" : "Click to advance status"}
                                 onClick={() => handleToggleItemStatus(plan.id, idx)}
-                                title="Click to advance status"
                               >
                                 {item.status} ↺
                               </button>
@@ -633,7 +641,8 @@ export function TreatmentPlansClient({
                                 <button
                                   type="button"
                                   className="treatment-stage-action"
-                                  disabled={submitting}
+                                  disabled={!canWrite || submitting}
+                                  title={!canWrite ? "Read-only access" : undefined}
                                   onClick={() => openEditStage(plan, idx, item)}
                                   aria-label={`Edit ${item.procedure} stage`}
                                 >
@@ -642,7 +651,8 @@ export function TreatmentPlansClient({
                                 <button
                                   type="button"
                                   className="treatment-stage-action treatment-stage-action-delete"
-                                  disabled={submitting}
+                                  disabled={!canWrite || submitting}
+                                  title={!canWrite ? "Read-only access" : undefined}
                                   onClick={() => void handleDeleteStage(plan, idx, item)}
                                   aria-label={`Delete ${item.procedure} stage`}
                                 >
@@ -675,7 +685,8 @@ export function TreatmentPlansClient({
                                 <div className="treatment-stage-menu-items">
                                   <button
                                     type="button"
-                                    disabled={submitting}
+                                    disabled={!canWrite || submitting}
+                                    title={!canWrite ? "Read-only access" : undefined}
                                     onClick={() => {
                                       setOpenStageActionsKey(null);
                                       openEditStage(plan, idx, item);
@@ -686,7 +697,8 @@ export function TreatmentPlansClient({
                                   <button
                                     type="button"
                                     className="treatment-stage-menu-delete"
-                                    disabled={submitting}
+                                    disabled={!canWrite || submitting}
+                                    title={!canWrite ? "Read-only access" : undefined}
                                     onClick={() => {
                                       setOpenStageActionsKey(null);
                                       void handleDeleteStage(plan, idx, item);

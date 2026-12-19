@@ -77,8 +77,10 @@ function QrSvg({
 
 export function QrClient({
   arrivals,
+  canManage,
 }: {
   arrivals: ArrivalItem[];
+  canManage: boolean;
 }) {
   const router = useRouter();
   const origin = useOrigin();
@@ -235,24 +237,21 @@ export function QrClient({
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
             <form action="/api/qr/arrivals/export" method="get" onSubmit={handleExportSubmit} style={{ display: "flex", alignItems: "end", gap: "0.5rem", flexWrap: "wrap" }}>
-              <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.82rem" }}>
+              <label style={{ display: "grid", gap: "0.2rem" }}>
                 From
                 <input type="date" name="startDate" value={exportStartDate} onChange={(event) => setExportStartDate(event.target.value)} required />
               </label>
-              <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.82rem" }}>
+              <label style={{ display: "grid", gap: "0.2rem" }}>
                 To
                 <input type="date" name="endDate" value={exportEndDate} onChange={(event) => setExportEndDate(event.target.value)} required />
               </label>
               <button type="submit" className="button button-secondary">
-                Export minimized CSV
+                Export Excel
               </button>
             </form>
             <button
-              type="button"
-              className="button button-secondary"
-              style={{ fontSize: "0.78rem", minHeight: "34px", padding: "0.3rem 0.75rem" }}
-              onClick={() => router.refresh()}
-            >
+              className="button button-primary mt-auto"
+              onClick={() => router.refresh()}>
               Refresh
             </button>
           </div>
@@ -360,7 +359,8 @@ export function QrClient({
                           <button
                             type="button"
                             className="button button-primary"
-                            disabled={addingId === a.id}
+                            disabled={!canManage || addingId === a.id}
+                            title={!canManage ? "Read-only access" : undefined}
                             onClick={() => handleAddMember(a)}
                             style={{ fontSize: "0.76rem", padding: "0.35rem 0.75rem", minHeight: "32px" }}
                           >

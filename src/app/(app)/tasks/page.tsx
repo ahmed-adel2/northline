@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { and, asc, desc, eq, isNull, lte, ne, sql } from "drizzle-orm";
-import { getSession } from "@/lib/auth";
+import { can, getSession } from "@/lib/auth";
 import { getDb, patients, staffMembers, tasks } from "@/db";
 import { TaskForm } from "@/components/internal/task-form";
 import { ConfirmButton } from "@/components/internal/confirm-button";
@@ -26,7 +26,8 @@ export default async function Tasks({
 }: {
   searchParams: Promise<{ f?: string }>;
 }) {
-  await getSession();
+  const session = await getSession();
+  const canWrite = can(session.role, "tasks:write");
   const { f = "open" } = await searchParams;
   const today = todayISO();
   const db = getDb();
@@ -73,7 +74,7 @@ export default async function Tasks({
           </p>
         </div>
         <form action={syncOperationalTasksAction}>
-          <button className="button button-secondary">
+          <button className="button button-secondary" disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined}>
             Check automatic follow-ups
           </button>
         </form>
@@ -81,7 +82,11 @@ export default async function Tasks({
 
       {/* ── Create Task ───────────────────────────────────── */}
       <details className="card task-create-details">
-        <summary className="task-create-summary">
+        <summary
+          className={`task-create-summary${canWrite ? "" : " task-create-summary-disabled"}`}
+          aria-disabled={!canWrite}
+          tabIndex={canWrite ? undefined : -1}
+        >
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -102,6 +107,7 @@ export default async function Tasks({
             action={createTask}
             patients={pts.map((p) => ({ id: p.id, label: p.name }))}
             staff={staff.map((s) => s.n)}
+            readOnly={!canWrite}
           />
         </div>
       </details>
@@ -244,24 +250,25 @@ export default async function Tasks({
                   {t.status !== "done" ? (
                     <>
                       <form action={setTaskStatus.bind(null, t.id, "done")}>
-                        <button className="button button-primary">Mark done</button>
+                        <button className="button button-primary" disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined}>Mark done</button>
                       </form>
                       {t.status === "open" && (
                         <form
                           action={setTaskStatus.bind(null, t.id, "in-progress")}
                         >
-                          <button className="button button-secondary">Start</button>
+                          <button className="button button-secondary" disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined}>Start</button>
                         </form>
                       )}
                     </>
                   ) : (
                     <form action={setTaskStatus.bind(null, t.id, "open")}>
-                      <button className="button button-secondary">Reopen</button>
+                      <button className="button button-secondary" disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined}>Reopen</button>
                     </form>
                   )}
                   <form action={deleteTask.bind(null, t.id)}>
                     <ConfirmButton
                       className="button button-secondary m-danger"
+                      disabled={!canWrite}
                       message={t.sourceKey
                         ? "Dismiss this automatic follow-up? It will stay completed while the alert condition remains active."
                         : "Delete this task? This cannot be undone."}

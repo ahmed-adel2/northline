@@ -1,12 +1,12 @@
-import { and, asc, eq, isNotNull, inArray } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { appointmentReservations, appointments, getDb, patients, staffMembers } from "@/db";
-import { requirePerm } from "@/lib/auth";
+import { can, requireViewAccess } from "@/lib/auth";
 import { ReservationQueueClient } from "./reservations-client";
 
 export const metadata = { title: "Appointment Requests — Northline Dental Clinic" };
 
 export default async function ReservationsPage() {
-  await requirePerm("reservations:manage");
+  const session = await requireViewAccess("reservations:manage");
   const db = getDb();
 
   const [reservationRows, cancellationRows, doctors] = await Promise.all([
@@ -18,7 +18,10 @@ export default async function ReservationsPage() {
       notes: appointmentReservations.notes,
       requestedDate: appointmentReservations.requestedDate,
       requestedTime: appointmentReservations.requestedTime,
+      preferredDoctorId: appointmentReservations.preferredDoctorId,
+      preferredDoctorName: staffMembers.fullName,
     }).from(appointmentReservations)
+      .leftJoin(staffMembers, eq(appointmentReservations.preferredDoctorId, staffMembers.id))
       .where(eq(appointmentReservations.status, "pending"))
       .orderBy(asc(appointmentReservations.requestedDate), asc(appointmentReservations.requestedTime))
       .limit(100),
@@ -41,7 +44,7 @@ export default async function ReservationsPage() {
       fullName: staffMembers.fullName,
     }).from(staffMembers)
       .where(and(
-        inArray(staffMembers.role, ["dentist", "owner"]),
+        eq(staffMembers.role, "dentist"),
         eq(staffMembers.active, true),
       ))
       .orderBy(asc(staffMembers.fullName)),
@@ -52,6 +55,7 @@ export default async function ReservationsPage() {
       reservations={reservationRows}
       cancellations={cancellationRows}
       doctors={doctors}
+      canManage={can(session.role, "reservations:manage")}
     />
   );
 }

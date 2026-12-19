@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PatientForm } from "@/components/internal/patient-form";
-import { requirePerm } from "@/lib/auth";
+import { requireViewAccess } from "@/lib/auth";
 import { createPatient } from "../actions";
 
 export const metadata = { title: "New Patient Registration — Northline Dental Clinic" };
@@ -10,7 +10,7 @@ export default async function NewPatientPage({
 }: {
   searchParams: Promise<{ name?: string; email?: string; phone?: string }>;
 }) {
-  await requirePerm("patients:write");
+  const session = await requireViewAccess("patients:write");
   const sp = await searchParams;
   const defaults = {
     fullName: sp.name ?? "",
@@ -23,7 +23,7 @@ export default async function NewPatientPage({
       <div className="page-header">
         <div>
           <Link href="/patients" className="back-link">← Return to patient directory</Link>
-          <div className="page-header-tag" style={{ marginTop: "0.4rem" }}>
+          <div className="page-header-tag ml-3" style={{ marginTop: "0.4rem" }}>
             <span>Electronic Dental Record (EDR)</span>
           </div>
           <h1>Register New Patient</h1>
@@ -31,7 +31,12 @@ export default async function NewPatientPage({
         </div>
       </div>
       <div className="card" style={{ padding: "1.75rem 2rem", borderRadius: "var(--radius-lg)" }}>
-        <PatientForm action={createPatient} defaults={defaults} submitLabel="Save patient record" />
+        <PatientForm
+          action={createPatient}
+          defaults={defaults}
+          submitLabel="Save patient record"
+          readOnly={session.role === "visitor"}
+        />
       </div>
     </div>
   );

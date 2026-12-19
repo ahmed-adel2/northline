@@ -1,7 +1,7 @@
 import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { getDb, patients } from "@/db";
 import { logAudit } from "@/lib/audit";
-import { requirePerm } from "@/lib/auth";
+import { requireViewAccess } from "@/lib/auth";
 
 const FILTERS = ["all", "active", "overdue", "inactive"] as const;
 
@@ -12,7 +12,7 @@ function csvCell(value: string | number | null) {
 }
 
 export async function GET(request: Request) {
-  const session = await requirePerm("patients:write");
+  const session = await requireViewAccess("patients:write");
   const params = new URL(request.url).searchParams;
   const query = (params.get("q") ?? "").trim();
   const requestedStatus = params.get("s") ?? "all";

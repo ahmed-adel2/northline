@@ -24,7 +24,7 @@ interface SettingsClientProps {
   };
 }
 
-export function SettingsClient({ initialSettings }: SettingsClientProps) {
+export function SettingsClient({ initialSettings, readOnly = false }: SettingsClientProps & { readOnly?: boolean }) {
   const [clinicName, setClinicName] = useState(initialSettings.clinicName || "Northline Dental Clinic");
   const [branchName, setBranchName] = useState(initialSettings.branchName || "Main Branch");
   const [address, setAddress] = useState(initialSettings.address || "1 Tahrir Square, Downtown, Cairo, Egypt");
@@ -83,6 +83,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
       {settingsError && (
         <div className="settings-save-error" role="alert">{settingsError}</div>
       )}
+      {readOnly && <p className="m-empty" role="status">Read-only view. Settings can only be changed by an owner.</p>}
 
         {/* Clinic info */}
         <section className="card settings-section">
@@ -90,6 +91,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
             <h2>Clinic information</h2>
           </div>
           <form onSubmit={handleSaveClinicInfo} className="settings-body">
+            <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
             <div className="settings-field">
               <label>Clinic name</label>
               <input
@@ -146,10 +148,11 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
               />
             </div>
             <div className="settings-actions">
-              <button type="submit" disabled={saving} className="button button-primary">
+              <button type="submit" disabled={readOnly || saving} title={readOnly ? "Read-only access" : undefined} className="button button-primary">
                 {saving ? "Saving to database..." : "Save changes"}
               </button>
             </div>
+            </fieldset>
           </form>
         </section>
 
@@ -178,6 +181,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
               }
             }}
           >
+            <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
             <div className="hours-list">
               {openingHours.map((hour) => (
                 <div key={hour.day} className="hours-row">
@@ -238,10 +242,11 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
               ))}
             </div>
             <div className="settings-actions">
-              <button type="submit" disabled={openingHoursSaving} className="button button-primary">
+              <button type="submit" disabled={readOnly || openingHoursSaving} title={readOnly ? "Read-only access" : undefined} className="button button-primary">
                 {openingHoursSaving ? "Saving hours..." : "Save opening hours"}
               </button>
             </div>
+            </fieldset>
           </form>
         </section>
         {/* Ecosystem Integrations */}
@@ -273,7 +278,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                   aria-checked={publicPricelist}
                   aria-label="Public Pricelist availability"
                   className={publicPricelist ? "toggle-switch toggle-on" : "toggle-switch"}
-                  disabled={publicPricelistSaving}
+                  disabled={readOnly || publicPricelistSaving}
                   onClick={async () => {
                     const nextValue = !publicPricelist;
                     setPublicPricelist(nextValue);
@@ -306,7 +311,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                   aria-checked={loyaltyEnabled}
                   aria-label="Loyalty points section visibility"
                   className={loyaltyEnabled ? "toggle-switch toggle-on" : "toggle-switch"}
-                  disabled={loyaltySaving}
+                  disabled={readOnly || loyaltySaving}
                   onClick={async () => {
                     const nextValue = !loyaltyEnabled;
                     setLoyaltyEnabled(nextValue);

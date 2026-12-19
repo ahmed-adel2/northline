@@ -1,12 +1,12 @@
 import { desc, eq, isNull } from "drizzle-orm";
-import { requirePerm } from "@/lib/auth";
+import { can, requireViewAccess } from "@/lib/auth";
 import { getDb, insuranceClaims, insuranceReimbursements, patients } from "@/db";
 import { InsuranceClient } from "./insurance-client";
 
 export const metadata = { title: "Insurance & Claims — Northline Dental Clinic" };
 
 export default async function InsurancePage() {
-  const session = await requirePerm("invoices:write");
+  const session = await requireViewAccess("invoices:write");
   const db = getDb();
 
   const [claimsRows, patientsRows] = await Promise.all([
@@ -17,7 +17,8 @@ export default async function InsurancePage() {
       .where(isNull(patients.archivedAt))
       .orderBy(patients.fullName),
   ]);
-  const reimbursementRows = session.role === "owner"
+  const canViewReimbursements = session.role === "owner" || session.role === "visitor";
+  const reimbursementRows = canViewReimbursements
     ? await db.select({
         id: insuranceReimbursements.id,
         claimId: insuranceReimbursements.claimId,
@@ -36,7 +37,9 @@ export default async function InsurancePage() {
       initialClaims={claimsRows}
       patients={patientsRows}
       initialReimbursements={reimbursementRows}
+      canViewReimbursements={canViewReimbursements}
       canManageReimbursements={session.role === "owner"}
+      canWrite={can(session.role, "invoices:write")}
     />
   );
 }

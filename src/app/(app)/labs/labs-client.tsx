@@ -17,10 +17,12 @@ export function LabsClient({
   initialOrders,
   patients,
   doctors,
+  canWrite,
 }: {
   initialOrders: LabOrder[];
   patients: Array<{ id: string; name: string }>;
   doctors: Array<{ id: string; name: string }>;
+  canWrite: boolean;
 }) {
   const [orders, setOrders] = useState<LabOrder[]>(initialOrders);
   const [search, setSearch] = useState("");
@@ -160,7 +162,7 @@ export function LabsClient({
           <p className="page-header-sub">{orders.length} total orders · {inProgress.length} active in fabrication · Synced to database</p>
         </div>
         <div className="header-actions">
-          <button type="button" className="button button-primary" onClick={() => setIsModalOpen(true)}>
+          <button type="button" className="button button-primary" onClick={() => setIsModalOpen(true)} disabled={!canWrite} title={!canWrite ? "Read-only access" : undefined}>
             <span>New lab order</span> <ArrowUpRight />
           </button>
         </div>
@@ -261,10 +263,10 @@ export function LabsClient({
                     <select
                       className={`badge badge-${o.status} labs-order-status`}
                       value={o.status}
-                      disabled={updatingStatusId === o.id}
+                      disabled={!canWrite || updatingStatusId === o.id}
+                      title={!canWrite ? "Read-only access" : "Adjust order status"}
                       onChange={(e) => handleStatusChange(o.id, e.target.value)}
                       aria-label={`Change status for ${o.orderNo}`}
-                      title="Adjust order status"
                     >
                       {labStatuses.map((status) => (
                         <option key={status} value={status}>
@@ -349,7 +351,7 @@ export function LabsClient({
       )}
 
       {/* New Lab Order Modal */}
-      {isModalOpen && (
+      {canWrite && isModalOpen && (
         <div className="modal-backdrop" onClick={() => setIsModalOpen(false)}>
           <div className="modal-card modal-card-lg" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header-strip">

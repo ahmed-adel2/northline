@@ -4,14 +4,14 @@ import { notFound } from "next/navigation";
 import { AppointmentForm } from "@/components/internal/appointment-form";
 import { ConfirmButton } from "@/components/internal/confirm-button";
 import { appointments, getDb, patients, staffMembers } from "@/db";
-import { requirePerm } from "@/lib/auth";
+import { requireViewAccess } from "@/lib/auth";
 import { patientCode } from "@/lib/format";
 import { setAppointmentStatus, updateAppointment } from "../actions";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
 export default async function EditAppointment({ params }: { params: Promise<{ id: string }> }) {
-  await requirePerm("appointments:write");
+  const session = await requireViewAccess("appointments:write");
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const db = getDb();
@@ -42,11 +42,12 @@ export default async function EditAppointment({ params }: { params: Promise<{ id
           doctors={docs.map((d) => ({ id: d.id, label: d.name }))}
           defaults={{ ...a, amount: String(a.amount) }}
           submitLabel="Save changes"
+          readOnly={session.role === "visitor"}
         />
       </div>
       {a.status !== "cancelled" && (
         <form action={async () => { "use server"; await setAppointmentStatus(id, "cancelled"); }} style={{ marginTop: "1rem" }}>
-          <ConfirmButton className="button button-secondary m-danger" message="Cancel this appointment?">Cancel appointment</ConfirmButton>
+          <ConfirmButton className="button button-secondary m-danger" disabled={session.role === "visitor"} message="Cancel this appointment?">Cancel appointment</ConfirmButton>
         </form>
       )}
     </div>

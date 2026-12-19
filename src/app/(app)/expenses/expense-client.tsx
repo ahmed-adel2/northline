@@ -8,7 +8,7 @@ import { createExpense } from "./actions";
 
 type HistoryExportRange = "last-week" | "last-month" | "all-history";
 
-export function ExpenseClient({ initialExpenses }: { initialExpenses: Expense[] }) {
+export function ExpenseClient({ initialExpenses, canWrite }: { initialExpenses: Expense[]; canWrite: boolean }) {
   const router = useRouter();
   const [historyExportRange, setHistoryExportRange] = useState<HistoryExportRange>("all-history");
   const [saving, setSaving] = useState(false);
@@ -82,7 +82,8 @@ export function ExpenseClient({ initialExpenses }: { initialExpenses: Expense[] 
           <h2>Record an expense</h2>
         </div>
         <form onSubmit={handleSubmit} className="modal-body">
-          <div className="modal-grid-2">
+          <fieldset disabled={!canWrite} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
+           <div className="modal-grid-2">
             <div className="modal-field">
               <label htmlFor="expense-category">Category</label>
               <input id="expense-category" name="category" className="modal-input" required maxLength={80} placeholder="Rent, supplies, utilities" />
@@ -118,9 +119,10 @@ export function ExpenseClient({ initialExpenses }: { initialExpenses: Expense[] 
           </div>
           {error && <p role="alert" className="m-error">{error}</p>}
           {success && <p role="status" className="m-success">{success}</p>}
-          <button type="submit" className="button button-primary" disabled={saving}>
+          <button type="submit" className="button button-primary" disabled={!canWrite || saving} title={!canWrite ? "Read-only access" : undefined}>
             {saving ? "Recording…" : "Record expense"}
           </button>
+          </fieldset>
         </form>
       </section>
 

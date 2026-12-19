@@ -3,12 +3,12 @@ import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { PatientForm } from "@/components/internal/patient-form";
 import { getDb, patients } from "@/db";
-import { requirePerm } from "@/lib/auth";
+import { requireViewAccess } from "@/lib/auth";
 import { parsePatientCode } from "@/lib/format";
 import { updatePatient } from "../../actions";
 
 export default async function EditPatient({ params }: { params: Promise<{ id: string }> }) {
-  await requirePerm("patients:write");
+  const session = await requireViewAccess("patients:write");
   const { id } = await params;
   const no = parsePatientCode(id);
   if (no === null) notFound();
@@ -27,7 +27,12 @@ export default async function EditPatient({ params }: { params: Promise<{ id: st
         </div>
       </div>
       <div className="card" style={{ padding: "1.75rem 2rem", borderRadius: "var(--radius-lg)" }}>
-        <PatientForm action={updatePatient.bind(null, id)} defaults={p} submitLabel="Save changes" />
+        <PatientForm
+          action={updatePatient.bind(null, id)}
+          defaults={p}
+          submitLabel="Save changes"
+          readOnly={session.role === "visitor"}
+        />
       </div>
     </div>
   );

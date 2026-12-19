@@ -8,10 +8,12 @@ export function ClinicalNoteDeleteForm({
   patientId,
   noteId,
   noteDescription,
+  readOnly = false,
 }: {
   patientId: string;
   noteId: string;
   noteDescription: string;
+  readOnly?: boolean;
 }) {
   const [state, action, pending] = useActionState(deleteClinicalNote, { ok: false });
 
@@ -22,7 +24,8 @@ export function ClinicalNoteDeleteForm({
       <ConfirmButton
         className="button button-secondary m-danger clinical-note-delete-button"
         message={`Delete this ${noteDescription}? This cannot be undone.`}
-        disabled={pending}
+        disabled={readOnly || pending}
+        title={readOnly ? "Read-only access" : undefined}
       >
         {pending ? "Deleting…" : "Delete note"}
       </ConfirmButton>

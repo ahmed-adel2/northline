@@ -73,14 +73,12 @@ function makeAvailability(
 }
 
 export default async function ContactPage() {
-  const [settings, account] = await Promise.all([
-    getPublicClinicSettings(),
-    getCurrentPatientAccount(),
-  ]);
   const today = getClinicNow();
   const lastDay = addDays(today.date, 13);
   const db = getDb();
-  const [busyAppointments, pendingRequests, nextVisitRows] = await Promise.all([
+  const [settings, account, busyAppointments, pendingRequests, doctors] = await Promise.all([
+    getPublicClinicSettings(),
+    getCurrentPatientAccount(),
     db
       .select({ date: appointments.apptDate, start: appointments.startTime, end: appointments.endTime })
       .from(appointments)
@@ -100,29 +98,38 @@ export default async function ContactPage() {
         gte(appointmentReservations.requestedDate, today.date),
         lte(appointmentReservations.requestedDate, lastDay),
       )),
-    account.patient
-      ? db
-          .select({
-            id: appointments.id,
-            date: appointments.apptDate,
-            time: appointments.startTime,
-            cancellationRequestedAt: appointments.cancellationRequestedAt,
-            doctorName: staffMembers.fullName,
-          })
-          .from(appointments)
-          .leftJoin(staffMembers, eq(appointments.doctorId, staffMembers.id))
-          .where(and(
-            eq(appointments.patientId, account.patient.id),
-            eq(appointments.status, "confirmed"),
-            or(
-              gt(appointments.apptDate, today.date),
-              and(eq(appointments.apptDate, today.date), gt(appointments.startTime, timeFromMinutes(today.minute))),
-            ),
-          ))
-          .orderBy(asc(appointments.apptDate), asc(appointments.startTime))
-          .limit(1)
-      : Promise.resolve([]),
+    db.select({
+      id: staffMembers.id,
+      fullName: staffMembers.fullName,
+    }).from(staffMembers)
+      .where(and(
+        eq(staffMembers.role, "dentist"),
+        eq(staffMembers.active, true),
+      ))
+      .orderBy(asc(staffMembers.fullName)),
   ]);
+  const nextVisitRows = account.patient
+    ? await db
+        .select({
+          id: appointments.id,
+          date: appointments.apptDate,
+          time: appointments.startTime,
+          cancellationRequestedAt: appointments.cancellationRequestedAt,
+          doctorName: staffMembers.fullName,
+        })
+        .from(appointments)
+        .leftJoin(staffMembers, eq(appointments.doctorId, staffMembers.id))
+        .where(and(
+          eq(appointments.patientId, account.patient.id),
+          eq(appointments.status, "confirmed"),
+          or(
+            gt(appointments.apptDate, today.date),
+            and(eq(appointments.apptDate, today.date), gt(appointments.startTime, timeFromMinutes(today.minute))),
+          ),
+        ))
+        .orderBy(asc(appointments.apptDate), asc(appointments.startTime))
+        .limit(1)
+    : [];
   const availability = makeAvailability(
     settings.openingHours,
     [
@@ -151,6 +158,7 @@ export default async function ContactPage() {
       email={settings.email}
       address={settings.address}
       availability={availability}
+      doctors={doctors}
       signedIn={account.signedIn}
       accountLinked={Boolean(account.patient)}
       nextVisit={nextVisitRows[0] ? {

@@ -75,9 +75,11 @@ export interface PatientItem {
 export function ClinicalClient({
   patients,
   initialFindings,
+  canWrite,
 }: {
   patients: PatientItem[];
   initialFindings: ToothFinding[];
+  canWrite: boolean;
 }) {
   const [selectedPatientId, setSelectedPatientId] = useState<string>(patients[0]?.id ?? "");
   const [patientSearch, setPatientSearch] = useState("");
@@ -373,9 +375,9 @@ export function ClinicalClient({
             </div>
 
             <div className="tooth-detail-body">
-              <p style={{ margin: "0 0 0.85rem", fontSize: "0.82rem", color: "var(--clinic-muted)" }}>
+              {canWrite && <p style={{ margin: "0 0 0.85rem", fontSize: "0.82rem", color: "var(--clinic-muted)" }}>
                 Click a status below to change finding for tooth #{activeTooth} and save to Database:
-              </p>
+              </p>}
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                 {(Object.keys(statusLabels) as ToothCondition[]).map((cond) => {
                   const isSelected = currentStatus === cond;
@@ -384,7 +386,8 @@ export function ClinicalClient({
                       type="button"
                       key={cond}
                       className="button"
-                      disabled={saving || !selectedPatientData}
+                      disabled={!canWrite || saving || !selectedPatientData}
+                      title={!canWrite ? "Read-only access" : undefined}
                       aria-pressed={isSelected}
                       style={{
                         fontSize: "0.78rem",

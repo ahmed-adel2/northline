@@ -66,6 +66,7 @@ export function PatientClinicalWorkspace({
   approvals,
   canWriteClinical,
   canWritePlans,
+  isVisitor,
 }: {
   patientId: string;
   notes: ClinicalNoteRecord[];
@@ -76,6 +77,7 @@ export function PatientClinicalWorkspace({
   approvals: ApprovalRecord[];
   canWriteClinical: boolean;
   canWritePlans: boolean;
+  isVisitor: boolean;
 }) {
   const [noteState, noteAction, notePending] = useActionState(createClinicalNote, { ok: false });
   const [templateState, templateAction, templatePending] = useActionState(createConsentTemplate, { ok: false });
@@ -89,11 +91,12 @@ export function PatientClinicalWorkspace({
           <strong>{note.noteType.replace("-", " ")}</strong>
           <time dateTime={note.createdAt.toISOString()}>{note.createdAt.toLocaleString()}</time>
         </div>
-        {canWriteClinical && (
+        {(canWriteClinical || isVisitor) && (
           <ClinicalNoteDeleteForm
             patientId={patientId}
             noteId={note.id}
             noteDescription={`${note.noteType.replace("-", " ")} clinical note`}
+            readOnly={!canWriteClinical}
           />
         )}
       </div>
@@ -115,9 +118,9 @@ export function PatientClinicalWorkspace({
       <div className="patient-workspace-grid">
         <section className="patient-workspace-column" aria-labelledby="clinical-notes-title">
           <h3 id="clinical-notes-title">Clinical notes</h3>
-          {canWriteClinical ? (
-            <form action={noteAction} className="m-form patient-workspace-form">
+          {(canWriteClinical || isVisitor) && <form action={noteAction} className="m-form patient-workspace-form">
               <input type="hidden" name="patientId" value={patientId} />
+              <fieldset disabled={!canWriteClinical} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
               <div className="m-grid">
                 <label className="m-field">
                   Note type
@@ -147,16 +150,14 @@ export function PatientClinicalWorkspace({
                   <textarea name="body" rows={4} minLength={3} maxLength={10000} required />
                 </label>
               </div>
-              <Feedback state={noteState} />
+              {canWriteClinical && <Feedback state={noteState} />}
               <div className="m-actions">
-                <button className="button button-primary" disabled={notePending}>
+                <button className="button button-primary" disabled={!canWriteClinical || notePending} title={!canWriteClinical ? "Read-only access" : undefined}>
                   {notePending ? "Saving…" : "Add clinical note"}
                 </button>
               </div>
-            </form>
-          ) : (
-            <p className="patient-workspace-readonly">Clinical note entry is limited to clinical staff.</p>
-          )}
+              </fieldset>
+          </form>}
 
           {notes.length === 0 ? (
             <p className="m-empty">No clinical notes have been recorded.</p>
@@ -182,11 +183,10 @@ export function PatientClinicalWorkspace({
             Use clinic-approved wording; the app does not supply legal consent text.
           </p>
 
-          {canWriteClinical && (
-            <>
-              {templates.length > 0 && (
+              {(canWriteClinical || isVisitor) && templates.length > 0 && (
                 <form action={consentAction} className="m-form patient-workspace-form">
                   <input type="hidden" name="patientId" value={patientId} />
+                  <fieldset disabled={!canWriteClinical} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
                   <div className="m-grid">
                     <label className="m-field m-span">
                       Consent template
@@ -208,19 +208,21 @@ export function PatientClinicalWorkspace({
                       </select>
                     </label>
                   </div>
-                  <Feedback state={consentState} />
+                  {canWriteClinical && <Feedback state={consentState} />}
                   <div className="m-actions">
-                    <button className="button button-primary" disabled={consentPending}>
+                    <button className="button button-primary" disabled={!canWriteClinical || consentPending} title={!canWriteClinical ? "Read-only access" : undefined}>
                       {consentPending ? "Saving…" : "Record consent"}
                     </button>
                   </div>
+                  </fieldset>
                 </form>
               )}
 
-              <details className="patient-template-editor" open={templates.length === 0}>
+              {(canWriteClinical || isVisitor) && <details className="patient-template-editor" open={templates.length === 0}>
                 <summary>{templates.length ? "Create or revise a consent template" : "Create the first consent template"}</summary>
                 <form action={templateAction} className="m-form">
                   <input type="hidden" name="patientId" value={patientId} />
+                  <fieldset disabled={!canWriteClinical} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
                   <div className="m-grid">
                     {templates.length > 0 && (
                       <label className="m-field m-span">
@@ -244,16 +246,15 @@ export function PatientClinicalWorkspace({
                       <textarea name="body" rows={5} minLength={20} maxLength={15000} required />
                     </label>
                   </div>
-                  <Feedback state={templateState} />
+                  {canWriteClinical && <Feedback state={templateState} />}
                   <div className="m-actions">
-                    <button className="button button-secondary" disabled={templatePending}>
+                    <button className="button button-secondary" disabled={!canWriteClinical || templatePending} title={!canWriteClinical ? "Read-only access" : undefined}>
                       {templatePending ? "Saving…" : "Save template version"}
                     </button>
                   </div>
+                  </fieldset>
                 </form>
-              </details>
-            </>
-          )}
+              </details>}
 
           {consents.length === 0 ? (
             <p className="m-empty">No consent evidence has been recorded.</p>
@@ -282,9 +283,10 @@ export function PatientClinicalWorkspace({
         <p className="patient-workspace-note">
           Approval records preserve the exact plan version and amount reviewed. Signature evidence is recorded by clinic staff.
         </p>
-        {canWritePlans && awaitingApproval.length > 0 ? (
+        {awaitingApproval.length > 0 && (canWritePlans || isVisitor) ? (
           <form action={approvalAction} className="m-form patient-workspace-form">
             <input type="hidden" name="patientId" value={patientId} />
+            <fieldset disabled={!canWritePlans} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
             <div className="m-grid">
               <label className="m-field m-span">
                 Plan awaiting approval
@@ -299,18 +301,19 @@ export function PatientClinicalWorkspace({
               </label>
               {signerFields("I confirm that this signer reviewed the selected plan version and the signature evidence was checked.")}
             </div>
-            <Feedback state={approvalState} />
+            {canWritePlans && <Feedback state={approvalState} />}
             <div className="m-actions">
-              <button className="button button-primary" disabled={approvalPending}>
+              <button className="button button-primary" disabled={!canWritePlans || approvalPending} title={!canWritePlans ? "Read-only access" : undefined}>
                 {approvalPending ? "Saving…" : "Record plan approval"}
               </button>
             </div>
+            </fieldset>
           </form>
         ) : awaitingApproval.length === 0 ? (
           <p className="m-empty">No draft or presented treatment plans are awaiting approval.</p>
-        ) : (
+        ) : awaitingApproval.length > 0 ? (
           <p className="patient-workspace-readonly">Plan approval entry is limited to clinical staff.</p>
-        )}
+        ) : null}
         {approvals.length > 0 && (
           <ol className="patient-record-list">
             {approvals.map((approval) => (

@@ -9,6 +9,12 @@ import { requirePerm } from "@/lib/auth";
 import { FormState, isDate, isEmail, opt, str } from "@/lib/form";
 import { parsePatientCode, patientCode } from "@/lib/format";
 
+const PATIENT_STATUSES = ["active", "overdue", "inactive"] as const;
+
+function isPatientStatus(value: FormDataEntryValue | null): value is (typeof PATIENT_STATUSES)[number] {
+  return typeof value === "string" && PATIENT_STATUSES.some((status) => status === value);
+}
+
 function read(f: FormData) {
   const allergies = str(f, "allergies").split(",").map((a) => a.trim()).filter(Boolean);
   return {
@@ -84,14 +90,26 @@ export async function updatePatient(code: string, _: FormState, f: FormData): Pr
   const db = getDb();
   const [before] = await db.select().from(patients).where(eq(patients.patientNo, no)).limit(1);
   if (!before) return { ok: false, error: "Patient not found." };
-  const [after] = await db.update(patients).set({ ...v, loyaltyPoints, updatedAt: new Date() })
+  const requestedStatus = f.get("status");
+  let status = before.status;
+  if (!before.archivedAt) {
+    if (!isPatientStatus(requestedStatus)) {
+      return { ok: false, error: "Choose a valid patient status." };
+    }
+    status = requestedStatus;
+  }
+  const [after] = await db.update(patients).set({ ...v, loyaltyPoints, status, updatedAt: new Date() })
     .where(eq(patients.patientNo, no)).returning();
   await logAudit(s, {
     action: "update",
     entity: "patient",
     entityId: after.id,
-    before: { patientNo: before.patientNo },
-    after: { patientNo: after.patientNo, fieldsUpdated: Object.keys(v) },
+    before: { patientNo: before.patientNo, status: before.status },
+    after: {
+      patientNo: after.patientNo,
+      status: after.status,
+      fieldsUpdated: [...Object.keys(v), ...(before.status === status ? [] : ["status"])],
+    },
   });
   revalidatePath("/patients");
   revalidatePath(`/patients/${code}`);
