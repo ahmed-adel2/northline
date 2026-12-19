@@ -10,16 +10,19 @@ export type ApptDefaults = Partial<{
 }>;
 
 export function AppointmentForm({
-  action, patients, doctors, defaults = {}, submitLabel,
+  action, patients, doctors, defaults = {}, submitLabel, readOnly = false,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   patients: Opt[]; doctors: Opt[]; defaults?: ApptDefaults; submitLabel: string;
+  readOnly?: boolean;
 }) {
   const [state, run, pending] = useActionState(action, { ok: false } as FormState);
   const d = defaults;
   return (
     <form action={run} className="m-form">
-      <div className="m-grid">
+      {readOnly && <p className="m-empty" role="status">Read-only view. Changes cannot be made with this account.</p>}
+      <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
+       <div className="m-grid">
         <label className="m-field m-span">Patient *
           <select name="patientId" required defaultValue={d.patientId ?? ""}>
             <option value="" disabled>Choose a patient…</option>
@@ -54,10 +57,11 @@ export function AppointmentForm({
           <textarea name="notes" rows={2} defaultValue={d.notes ?? ""} />
         </label>
       </div>
-      {state.error && <p className="m-error" role="alert">{state.error}</p>}
-      <div className="m-actions">
-        <button className="button button-primary" disabled={pending}>{pending ? "Saving…" : submitLabel}</button>
-      </div>
+       {!readOnly && state.error && <p className="m-error" role="alert">{state.error}</p>}
+       <div className="m-actions">
+         <button className="button button-primary" disabled={readOnly || pending} title={readOnly ? "Read-only access" : undefined}>{pending ? "Saving…" : submitLabel}</button>
+       </div>
+      </fieldset>
     </form>
   );
 }

@@ -7,7 +7,7 @@ import {
    authenticated keys) can read nothing. Only server code using DATABASE_URL
    (the `postgres` role, which bypasses RLS) can reach the data. */
 
-export const roleEnum = pgEnum("staff_role", ["owner", "dentist", "receptionist"]);
+export const roleEnum = pgEnum("staff_role", ["owner", "dentist", "receptionist", "visitor"]);
 export const genderEnum = pgEnum("gender", ["male", "female"]);
 export const patientStatusEnum = pgEnum("patient_status", ["active", "overdue", "inactive"]);
 export const apptStatusEnum = pgEnum("appointment_status", [
@@ -119,6 +119,7 @@ export const appointmentReservations = pgTable(
         requestedTime: time("requested_time").notNull(),
         status: reservationStatusEnum("status").notNull().default("pending"),
         patientId: uuid("patient_id").references(() => patients.id),
+        preferredDoctorId: uuid("preferred_doctor_id").references(() => staffMembers.id),
         appointmentId: uuid("appointment_id").references(() => appointments.id),
         reviewedBy: uuid("reviewed_by").references(() => staffMembers.id),
         reviewedAt: timestamp("reviewed_at", { withTimezone: true }),

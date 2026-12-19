@@ -104,7 +104,7 @@ export function MobileNav({ role }: { role: Role }) {
               <button type="button" className="button button-secondary" onClick={() => setOpen(false)}>Close</button>
             </div>
             {navSections.map((s) => {
-              const items = s.items.filter((item) => !item.roles || item.roles.includes(role));
+              const items = s.items.filter((item) => role === "visitor" || !item.roles || item.roles.includes(role));
               if (!items.length) return null;
               return (
               <section key={s.label}>

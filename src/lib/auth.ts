@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb, staffMembers } from "@/db";
 
-export type Role = "owner" | "dentist" | "receptionist";
+export type Role = "owner" | "dentist" | "receptionist" | "visitor";
 export type Session = { userId: string; name: string; role: Role; staffId: string | null };
 
 const PERMS: Record<string, Role[]> = {
@@ -20,11 +20,11 @@ const PERMS: Record<string, Role[]> = {
   "labs:write": ["owner", "dentist", "receptionist"],
   "invoices:write": ["owner", "receptionist"],
   "inventory:write": ["owner", "dentist", "receptionist"],
-  "staff:read": ["owner"],
-  "finance:read": ["owner"],
+  "staff:read": ["owner", "visitor"],
+  "finance:read": ["owner", "visitor"],
   "expenses:write": ["owner"],
   "reservations:manage": ["owner", "dentist", "receptionist"],
-  "reports:export": ["owner", "receptionist"],
+  "reports:export": ["owner", "receptionist", "visitor"],
 };
 
 export function can(role: Role, perm: keyof typeof PERMS | string) {
@@ -120,5 +120,11 @@ export const getSession = cache(async (): Promise<Session> => {
 export async function requirePerm(perm: string) {
   const s = await getSession();
   if (!can(s.role, perm)) redirect("/403");
+  return s;
+}
+
+export async function requireViewAccess(perm: string) {
+  const s = await getSession();
+  if (s.role !== "visitor" && !can(s.role, perm)) redirect("/403");
   return s;
 }

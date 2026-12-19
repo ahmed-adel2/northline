@@ -248,7 +248,7 @@ export function Sidebar({
             )}
             <ul className="module-list">
               {visibleItems.map((item) => {
-                const allowed = role === "owner" || !item.roles || item.roles.includes(role);
+                const allowed = role === "owner" || role === "visitor" || !item.roles || item.roles.includes(role);
                 const active = allowed && isActive(item.href);
                 const hasTaskCount = item.href === "/tasks" && taskDueCount !== undefined;
                 const hasRequestCount = item.href === "/reservations" && reservationRequestCount !== undefined;

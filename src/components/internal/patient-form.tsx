@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import type { Patient } from "@/db";
 import type { FormState } from "@/lib/form";
 
 export type PatientDefaults = Partial<{
@@ -8,25 +9,38 @@ export type PatientDefaults = Partial<{
   nationalId: string | null; address: string | null; bloodType: string | null; allergies: string[];
   medicalHistory: string | null; currentMedications: string | null;
   insuranceProvider: string | null; insuranceMemberId: string | null; notes: string | null; loyaltyPoints: number;
+  status: Patient["status"]; archivedAt: Date | null;
 }>;
 
 const BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 export function PatientForm({
-  action, defaults = {}, submitLabel,
+  action, defaults = {}, submitLabel, readOnly = false,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   defaults?: PatientDefaults;
   submitLabel: string;
+  readOnly?: boolean;
 }) {
   const [state, run, pending] = useActionState(action, { ok: false } as FormState);
   const d = defaults;
   return (
     <form action={run} className="m-form" noValidate={false}>
-      <div className="m-grid">
+      {readOnly && <p className="m-empty" role="status">Read-only view. Changes cannot be made with this account.</p>}
+      <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
+       <div className="m-grid">
         <label className="m-field m-span">Full name *
           <input name="fullName" required defaultValue={d.fullName} autoComplete="off" />
         </label>
+        {d.status !== undefined && d.archivedAt === null && (
+          <label className="m-field">Patient status
+            <select name="status" defaultValue={d.status}>
+              <option value="active">Active</option>
+              <option value="overdue">Overdue</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </label>
+        )}
         <label className="m-field">Phone *
           <input name="phone" type="tel" inputMode="tel" required defaultValue={d.phone} />
         </label>
@@ -88,10 +102,11 @@ export function PatientForm({
           </label>
         )}
       </div>
-      {state.error && <p className="m-error" role="alert">{state.error}</p>}
-      <div className="m-actions">
-        <button className="button button-primary" disabled={pending}>{pending ? "Saving…" : submitLabel}</button>
-      </div>
+       {!readOnly && state.error && <p className="m-error" role="alert">{state.error}</p>}
+       <div className="m-actions">
+         <button className="button button-primary" disabled={readOnly || pending} title={readOnly ? "Read-only access" : undefined}>{pending ? "Saving…" : submitLabel}</button>
+       </div>
+      </fieldset>
     </form>
   );
 }
