@@ -1,0 +1,2 @@
+ALTER TABLE "insurance_claims" ADD COLUMN "doctor_id" uuid;--> statement-breakpoint
+ALTER TABLE "insurance_claims" ADD CONSTRAINT "insurance_claims_doctor_id_staff_members_id_fk" FOREIGN KEY ("doctor_id") REFERENCES "public"."staff_members"("id") ON DELETE no action ON UPDATE no action;
