@@ -72,7 +72,14 @@ function makeAvailability(
   });
 }
 
-export default async function ContactPage() {
+export default async function ContactPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reason?: string | string[]; doctor?: string | string[] }>;
+}) {
+  const sp = await searchParams;
+  const initialVisitReason = (Array.isArray(sp.reason) ? sp.reason[0] : sp.reason)?.trim().slice(0, 120) || "Consultation";
+  const initialDoctorId = (Array.isArray(sp.doctor) ? sp.doctor[0] : sp.doctor)?.trim() || "";
   const today = getClinicNow();
   const lastDay = addDays(today.date, 13);
   const db = getDb();
@@ -159,6 +166,8 @@ export default async function ContactPage() {
       address={settings.address}
       availability={availability}
       doctors={doctors}
+      initialVisitReason={initialVisitReason}
+      initialDoctorId={doctors.some((doctor) => doctor.id === initialDoctorId) ? initialDoctorId : ""}
       signedIn={account.signedIn}
       accountLinked={Boolean(account.patient)}
       nextVisit={nextVisitRows[0] ? {

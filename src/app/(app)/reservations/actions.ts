@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, gt, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { appointmentReservations, appointments, getDb, patientNotifications, patients } from "@/db";
 import { logAudit } from "@/lib/audit";
@@ -97,19 +97,43 @@ export async function resolveCancellationRequest(
     )).returning();
     if (!updated) return { error: "This cancellation request was updated by another staff member." };
 
+    const now = new Date();
+    if (resolution === "approve") {
+      await tx.update(patientNotifications).set({
+        cancelledAt: now,
+        updatedAt: now,
+      }).where(and(
+        eq(patientNotifications.appointmentId, appointmentId),
+        eq(patientNotifications.kind, "appointment-reminder"),
+        gt(patientNotifications.scheduledAt, now),
+      ));
+    }
+
     const [patient] = await tx.select({
       fullName: patients.fullName,
       portalNotificationsEnabled: patients.portalNotificationsEnabled,
     }).from(patients).where(eq(patients.id, appointment.patientId)).limit(1);
     if (patient?.portalNotificationsEnabled) {
+      const kind = resolution === "approve" ? "appointment-cancelled" : "cancellation-declined";
+      const title = resolution === "approve" ? "Appointment cancelled" : "Cancellation request update";
+      const message = resolution === "approve"
+        ? `Your appointment on ${fmtDate(appointment.apptDate)} at ${fmtTime(appointment.startTime)} has been cancelled.`
+        : `The clinic could not cancel your appointment on ${fmtDate(appointment.apptDate)} at ${fmtTime(appointment.startTime)}. Please contact reception.`;
       await tx.insert(patientNotifications).values({
         patientId: appointment.patientId,
         appointmentId,
-        kind: resolution === "approve" ? "appointment-cancelled" : "cancellation-declined",
-        title: resolution === "approve" ? "Appointment cancelled" : "Cancellation request update",
-        message: resolution === "approve"
-          ? `Your appointment on ${fmtDate(appointment.apptDate)} at ${fmtTime(appointment.startTime)} has been cancelled.`
-          : `The clinic could not cancel your appointment on ${fmtDate(appointment.apptDate)} at ${fmtTime(appointment.startTime)}. Please contact reception.`,
+        kind,
+        title,
+        message,
+      }).onConflictDoUpdate({
+        target: [patientNotifications.appointmentId, patientNotifications.kind],
+        set: {
+          title,
+          message,
+          readAt: null,
+          cancelledAt: null,
+          updatedAt: now,
+        },
       });
     }
     return { before: appointment, after: updated };

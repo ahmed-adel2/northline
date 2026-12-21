@@ -1,16 +1,20 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { getDb, insuranceClaims, insuranceReimbursements, patients } from "@/db";
+import { getDb, insuranceClaims, insuranceReimbursements, patients, staffMembers } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
 import { isDate, str, opt } from "@/lib/form";
-import { todayISO } from "@/lib/format";
+import { generateRefCode, todayISO } from "@/lib/format";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const DOCTOR_ROLES = ["dentist", "owner"] as const;
 
 export async function createInsuranceClaim(formData: FormData) {
   const s = await requirePerm("invoices:write");
   const patientId = str(formData, "patientId");
+  const doctorId = opt(formData, "doctorId");
   const insurance = str(formData, "insurance");
   const memberId = opt(formData, "memberId");
   const amountText = str(formData, "amount");
@@ -27,6 +31,17 @@ export async function createInsuranceClaim(formData: FormData) {
   }
 
   const db = getDb();
+  if (doctorId) {
+    if (!UUID.test(doctorId)) return { ok: false, error: "Select a valid treating dentist." };
+    const [doctor] = await db.select({ id: staffMembers.id }).from(staffMembers)
+      .where(and(
+        eq(staffMembers.id, doctorId),
+        inArray(staffMembers.role, DOCTOR_ROLES),
+        eq(staffMembers.active, true),
+      ))
+      .limit(1);
+    if (!doctor) return { ok: false, error: "Select an active dentist on file." };
+  }
   let patientName = "Patient";
   if (patientId) {
     const [p] = await db.select().from(patients).where(eq(patients.id, patientId)).limit(1);
@@ -34,8 +49,8 @@ export async function createInsuranceClaim(formData: FormData) {
     patientName = p.fullName;
   }
 
-  const claimNo = `CLM-${String(Date.now()).slice(-4)}`;
-  const submittedDate = new Date().toISOString().slice(0, 10);
+  const claimNo = generateRefCode("CLM");
+  const submittedDate = todayISO();
 
   const [created] = await db
     .insert(insuranceClaims)
@@ -43,6 +58,7 @@ export async function createInsuranceClaim(formData: FormData) {
       claimNo,
       patientId: patientId || null,
       patientName,
+      doctorId,
       insurance,
       memberId,
       submittedDate,
@@ -101,6 +117,7 @@ export async function updateInsuranceClaim(claimId: string, formData: FormData) 
   if (!claim) return { ok: false, error: "Claim not found" };
 
   const patientId = str(formData, "patientId");
+  const doctorId = opt(formData, "doctorId");
   const claimNo = str(formData, "claimNo");
   const insurance = str(formData, "insurance");
   const memberId = opt(formData, "memberId");
@@ -112,7 +129,7 @@ export async function updateInsuranceClaim(claimId: string, formData: FormData) 
   const rejectionReason = opt(formData, "rejectionReason");
   const notes = opt(formData, "notes");
   const invoiceId = opt(formData, "invoiceId");
-  const allowedStatuses = ["draft", "submitted", "pending", "approved", "partial", "rejected"];
+  const allowedStatuses = ["draft", "submitted", "pending", "approved", "partial", "paid", "rejected"];
 
   if (!claimNo || !insurance) return { ok: false, error: "Claim number and insurance provider are required." };
   if (!Number.isFinite(amountValue) || amountValue < 0) return { ok: false, error: "Enter a valid claim amount of zero or more." };
@@ -123,8 +140,8 @@ export async function updateInsuranceClaim(claimId: string, formData: FormData) 
     return { ok: false, error: "The approved amount cannot exceed the submitted claim amount." };
   }
   if (!allowedStatuses.includes(status)) return { ok: false, error: "Choose a valid claim status." };
-  if ((status === "approved" || status === "partial") && approvedAmount === null) {
-    return { ok: false, error: "Enter the approved amount before setting this claim to approved or partial." };
+  if ((status === "approved" || status === "partial" || status === "paid") && approvedAmount === null) {
+    return { ok: false, error: "Enter the approved amount before setting this claim to approved, partial, or paid." };
   }
   if (submittedDate && !/^\d{4}-\d{2}-\d{2}$/.test(submittedDate)) {
     return { ok: false, error: "Enter a valid submitted date." };
@@ -135,16 +152,29 @@ export async function updateInsuranceClaim(claimId: string, formData: FormData) 
     : [];
   if (patientId && !patient) return { ok: false, error: "Select a patient on file." };
 
+  if (doctorId) {
+    if (!UUID.test(doctorId)) return { ok: false, error: "Select a valid treating dentist." };
+    const [doctor] = await db.select({ id: staffMembers.id }).from(staffMembers)
+      .where(and(
+        eq(staffMembers.id, doctorId),
+        inArray(staffMembers.role, DOCTOR_ROLES),
+        claim.doctorId === doctorId ? undefined : eq(staffMembers.active, true),
+      ))
+      .limit(1);
+    if (!doctor) return { ok: false, error: "Select an active dentist on file." };
+  }
+
   const changes = {
     claimNo,
     patientId: patientId || null,
     patientName: patient?.name ?? claim.patientName,
+    doctorId,
     insurance,
     memberId,
     submittedDate,
     amount: String(amountValue),
     approvedAmount: approvedAmount === null ? null : String(approvedAmount),
-    approvedAt: status === "approved" || status === "partial"
+    approvedAt: status === "approved" || status === "partial" || status === "paid"
       ? claim.approvedAt ?? new Date()
       : null,
     status,
@@ -163,12 +193,12 @@ export async function updateInsuranceClaim(claimId: string, formData: FormData) 
       .where(eq(insuranceReimbursements.claimId, claimId));
     const alreadyReimbursed = Number(reimbursementTotal?.amount ?? 0);
     if (alreadyReimbursed > 0 &&
-      ((status !== "approved" && status !== "partial") || approvedAmount === null || approvedAmount < alreadyReimbursed)) {
+      ((status !== "approved" && status !== "partial" && status !== "paid") || approvedAmount === null || approvedAmount < alreadyReimbursed)) {
       return { error: "The updated status and approved amount cannot be lower than reimbursements already recorded." };
     }
     const [updated] = await tx.update(insuranceClaims).set({
       ...changes,
-      approvedAt: status === "approved" || status === "partial"
+      approvedAt: status === "approved" || status === "partial" || status === "paid"
         ? lockedClaim.approvedAt ?? new Date()
         : null,
     }).where(eq(insuranceClaims.id, claimId)).returning();
@@ -192,18 +222,15 @@ export async function deleteInsuranceClaim(claimId: string) {
     const [claim] = await tx.select().from(insuranceClaims)
       .where(eq(insuranceClaims.id, claimId)).for("update").limit(1);
     if (!claim) return { error: "Claim not found. Refresh and try again." };
-    const [reimbursement] = await tx.select({ id: insuranceReimbursements.id })
-      .from(insuranceReimbursements)
+
+    const deletedReimbursements = await tx.delete(insuranceReimbursements)
       .where(eq(insuranceReimbursements.claimId, claimId))
-      .limit(1);
-    if (reimbursement) {
-      return { error: "This claim has recorded reimbursements and cannot be permanently deleted." };
-    }
+      .returning();
 
     const [deleted] = await tx.delete(insuranceClaims)
       .where(eq(insuranceClaims.id, claimId))
       .returning();
-    return { deleted };
+    return { deleted, deletedReimbursements };
   });
 
   if ("error" in result) return { ok: false, error: result.error };
@@ -213,7 +240,10 @@ export async function deleteInsuranceClaim(claimId: string) {
     action: "delete",
     entity: "insurance_claim",
     entityId: result.deleted.id,
-    before: result.deleted,
+    before: {
+      claim: result.deleted,
+      reimbursementsDeleted: result.deletedReimbursements.length,
+    },
   });
   revalidatePath("/insurance");
   revalidatePath("/analytics");
@@ -221,7 +251,7 @@ export async function deleteInsuranceClaim(claimId: string) {
 }
 
 export async function recordInsuranceReimbursement(formData: FormData) {
-  const session = await requirePerm("finance:read");
+  const session = await requirePerm("expenses:write");
   const claimId = str(formData, "claimId");
   const paidDate = str(formData, "paidDate");
   const amount = Number(str(formData, "amount"));
@@ -261,7 +291,14 @@ export async function recordInsuranceReimbursement(formData: FormData) {
       reference,
       recordedBy: session.staffId,
     }).returning();
-    return { created };
+    const nextClaimStatus = remaining - amount <= 0.005 ? "paid" : claim.status;
+    if (nextClaimStatus !== claim.status) {
+      await tx.update(insuranceClaims).set({
+        status: nextClaimStatus,
+        updatedAt: new Date(),
+      }).where(eq(insuranceClaims.id, claimId));
+    }
+    return { created, nextClaimStatus };
   });
   if ("error" in result) return { ok: false, error: result.error };
 
@@ -269,9 +306,9 @@ export async function recordInsuranceReimbursement(formData: FormData) {
     action: "record_reimbursement",
     entity: "insurance_reimbursement",
     entityId: result.created.id,
-    after: result.created,
+    after: { ...result.created, claimStatus: result.nextClaimStatus },
   });
   revalidatePath("/insurance");
   revalidatePath("/analytics");
-  return { ok: true, data: result.created };
+  return { ok: true, data: result.created, claimStatus: result.nextClaimStatus };
 }

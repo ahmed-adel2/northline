@@ -156,6 +156,8 @@ export function ContactClient({
   address,
   availability,
   doctors = [],
+  initialVisitReason = "Consultation",
+  initialDoctorId = "",
   signedIn,
   accountLinked,
   nextVisit,
@@ -165,6 +167,8 @@ export function ContactClient({
   address: string;
   availability: ContactAvailabilityDay[];
   doctors?: ContactDoctor[];
+  initialVisitReason?: string;
+  initialDoctorId?: string;
   signedIn: boolean;
   accountLinked: boolean;
   nextVisit: {
@@ -264,7 +268,7 @@ export function ContactClient({
     setPreferredDoctorName(preferredDoctor?.fullName ?? null);
     formData.set("requestedDate", selectedTime.date);
     formData.set("requestedTime", selectedTime.time);
-    formData.set("visitReason", "Consultation");
+    formData.set("visitReason", initialVisitReason || "Consultation");
     setReservationError("");
     setReservationWhatsAppFallback(null);
     const whatsAppTab = openWhatsAppTab();
@@ -526,7 +530,7 @@ export function ContactClient({
                 </label>
                 <label className="field">
                   <span>{isAr ? "طبيب الأسنان المفضل" : "Preferred dentist"} <span className="required-indicator">{isAr ? "اختياري" : "Optional"}</span></span>
-                  <select name="preferredDoctorId" defaultValue="">
+                  <select name="preferredDoctorId" defaultValue={initialDoctorId}>
                     <option value="">{isAr ? "لا يوجد تفضيل" : "No preference"}</option>
                     {doctors.map((doctor) => (
                       <option key={doctor.id} value={doctor.id}>{doctor.fullName}</option>

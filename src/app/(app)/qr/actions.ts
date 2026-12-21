@@ -1,10 +1,11 @@
 "use server";
 
-import { and, eq, ilike, isNull, or } from "drizzle-orm";
+import { and, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb, patientArrivals, patients } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
+import { normalizeLocalPhone } from "@/lib/format";
 
 export async function addArrivalAsPatient(arrivalId: string) {
   const s = await requirePerm("patients:write");
@@ -21,10 +22,24 @@ export async function addArrivalAsPatient(arrivalId: string) {
   }
 
   // Check if a matching patient already exists in Supabase
+  const normalizedPhone = arrival.phone ? normalizeLocalPhone(arrival.phone) : "";
+  const normalizedUsernamePhone =
+    arrival.username && /^\+?[\d\s().-]+$/.test(arrival.username.trim())
+      ? normalizeLocalPhone(arrival.username)
+      : "";
+  const phoneExpr = sql`CASE
+    WHEN regexp_replace(${patients.phone}, '[^0-9]', '', 'g') LIKE '00201%' AND length(regexp_replace(${patients.phone}, '[^0-9]', '', 'g')) >= 13
+      THEN '0' || substring(regexp_replace(${patients.phone}, '[^0-9]', '', 'g') from 5)
+    WHEN regexp_replace(${patients.phone}, '[^0-9]', '', 'g') LIKE '201%' AND length(regexp_replace(${patients.phone}, '[^0-9]', '', 'g')) = 12
+      THEN '0' || substring(regexp_replace(${patients.phone}, '[^0-9]', '', 'g') from 3)
+    WHEN regexp_replace(${patients.phone}, '[^0-9]', '', 'g') LIKE '1%' AND length(regexp_replace(${patients.phone}, '[^0-9]', '', 'g')) = 10
+      THEN '0' || regexp_replace(${patients.phone}, '[^0-9]', '', 'g')
+    ELSE regexp_replace(${patients.phone}, '[^0-9]', '', 'g')
+  END`;
   const matchConditions = [
-    arrival.email ? ilike(patients.email, arrival.email) : undefined,
-    arrival.phone ? eq(patients.phone, arrival.phone) : undefined,
-    arrival.username ? eq(patients.phone, arrival.username) : undefined,
+    arrival.email ? ilike(patients.email, arrival.email.trim()) : undefined,
+    normalizedPhone.length >= 7 ? sql`${phoneExpr} = ${normalizedPhone}` : undefined,
+    normalizedUsernamePhone.length >= 7 ? sql`${phoneExpr} = ${normalizedUsernamePhone}` : undefined,
   ].filter(Boolean);
 
   if (matchConditions.length > 0) {
@@ -45,10 +60,8 @@ export async function addArrivalAsPatient(arrivalId: string) {
   }
 
   const candidatePhone =
-    arrival.phone ||
-    (arrival.username && arrival.username.replace(/\D/g, "").length >= 7
-      ? arrival.username
-      : null);
+    (normalizedPhone.length >= 7 ? normalizedPhone : null) ||
+    (normalizedUsernamePhone.length >= 7 ? normalizedUsernamePhone : null);
 
   if (!candidatePhone) {
     return { ok: false, needsPhone: true };

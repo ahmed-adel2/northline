@@ -1,13 +1,13 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb, patients } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
 import { FormState, isDate, isEmail, opt, str } from "@/lib/form";
-import { parsePatientCode, patientCode } from "@/lib/format";
+import { normalizeLocalPhone, parsePatientCode, patientCode, todayISO } from "@/lib/format";
 
 const PATIENT_STATUSES = ["active", "overdue", "inactive"] as const;
 
@@ -21,7 +21,7 @@ function read(f: FormData) {
     fullName: str(f, "fullName"),
     dob: opt(f, "dob"),
     gender: (opt(f, "gender") as "male" | "female" | null),
-    phone: str(f, "phone"),
+    phone: normalizeLocalPhone(str(f, "phone")),
     email: opt(f, "email"),
     nationalId: opt(f, "nationalId"),
     address: opt(f, "address"),
@@ -45,7 +45,7 @@ function readLoyaltyPoints(f: FormData): number | null {
 function validate(v: ReturnType<typeof read>): string | null {
   if (v.fullName.length < 2) return "Enter the patient's full name.";
   if (v.phone.replace(/\D/g, "").length < 7) return "Enter a phone number with at least 7 digits.";
-  if (v.dob && (!isDate(v.dob) || v.dob > new Date().toISOString().slice(0, 10))) return "Date of birth is not valid.";
+  if (v.dob && (!isDate(v.dob) || v.dob > todayISO())) return "Date of birth is not valid.";
   if (v.email && !isEmail(v.email)) return "Email address is not valid.";
   if (v.gender && v.gender !== "male" && v.gender !== "female") return "Choose a gender from the list.";
   if (v.medicalHistory && v.medicalHistory.length > 5000) return "Medical history must be 5,000 characters or fewer.";
@@ -61,7 +61,10 @@ export async function createPatient(_: FormState, f: FormData): Promise<FormStat
 
   const db = getDb();
   const [dupe] = await db.select({ no: patients.patientNo }).from(patients)
-    .where(and(eq(patients.phone, v.phone), isNull(patients.archivedAt))).limit(1);
+    .where(and(
+      sql`regexp_replace(${patients.phone}, '[^0-9]', '', 'g') = ${v.phone}`,
+      isNull(patients.archivedAt),
+    )).limit(1);
   if (dupe) return { ok: false, error: `A patient with this phone already exists (${patientCode(dupe.no)}).` };
 
   const [row] = await db.insert(patients).values(v).returning();
@@ -90,6 +93,13 @@ export async function updatePatient(code: string, _: FormState, f: FormData): Pr
   const db = getDb();
   const [before] = await db.select().from(patients).where(eq(patients.patientNo, no)).limit(1);
   if (!before) return { ok: false, error: "Patient not found." };
+  const [dupe] = await db.select({ no: patients.patientNo }).from(patients)
+    .where(and(
+      ne(patients.id, before.id),
+      isNull(patients.archivedAt),
+      sql`regexp_replace(${patients.phone}, '[^0-9]', '', 'g') = ${v.phone}`,
+    )).limit(1);
+  if (dupe) return { ok: false, error: `Another patient already uses this phone number (${patientCode(dupe.no)}).` };
   const requestedStatus = f.get("status");
   let status = before.status;
   if (!before.archivedAt) {

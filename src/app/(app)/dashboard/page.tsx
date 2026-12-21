@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PermissionActionLink } from "@/components/internal/permission-action-link";
-import { and, asc, count, eq, isNull, lte, ne } from "drizzle-orm";
-import { appointments, getDb, patients, staffMembers, tasks } from "@/db";
+import { and, asc, count, eq, isNull, lte, ne, notInArray } from "drizzle-orm";
+import { appointments, getDb, labOrders, patients, staffMembers, tasks } from "@/db";
 import { getSession } from "@/lib/auth";
 import { fmtDate, fmtTime, patientCode, todayISO } from "@/lib/format";
 import { getOpenRequestCount } from "@/lib/staff-counts";
@@ -13,7 +13,7 @@ export default async function Dashboard() {
   const today = todayISO();
   const db = getDb();
 
-  const [todays, [{ pts }], [{ open }], dueTasks, pendingRequests] = await Promise.all([
+  const [todays, [{ pts }], [{ open }], dueTasks, pendingRequests, myPendingLabs] = await Promise.all([
     db
       .select({ a: appointments, patient: patients.fullName, no: patients.patientNo, doctor: staffMembers.fullName })
       .from(appointments)
@@ -30,7 +30,22 @@ export default async function Dashboard() {
       .orderBy(asc(tasks.dueDate))
       .limit(5),
     session.role !== "dentist" ? getOpenRequestCount() : Promise.resolve(0),
+    session.staffId
+      ? db
+          .select({ n: count() })
+          .from(labOrders)
+          .where(and(
+            eq(labOrders.doctorId, session.staffId),
+            notInArray(labOrders.status, ["received", "delivered", "rejected"]),
+          ))
+      : Promise.resolve([{ n: 0 }]),
   ]);
+
+  const myVisitsToday = session.staffId
+    ? todays.filter((t) => t.a.doctorId === session.staffId)
+    : [];
+  const myPendingLabCount = myPendingLabs[0]?.n ?? 0;
+  const showDoctorSummary = session.role === "dentist" || myVisitsToday.length > 0;
 
   const requestCount = pendingRequests ?? 0;
   const waiting = todays.filter((t) => t.a.status === "checked-in").length;
@@ -102,6 +117,21 @@ export default async function Dashboard() {
         <Link href="/reservations" className="button button-primary" style={{ marginBottom: "1rem" }}>
           {requestCount} patient request{requestCount === 1 ? "" : "s"} awaiting review →
         </Link>
+      )}
+
+      {showDoctorSummary && (
+        <section className="card" style={{ padding: "1rem 1.25rem", marginBottom: "1rem", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "0.75rem" }} aria-label="My day summary">
+          <div>
+            <strong style={{ color: "var(--clinic-ink)" }}>My Day — {session.name}</strong>
+            <p style={{ margin: "0.2rem 0 0", color: "var(--clinic-muted)", fontSize: "0.875rem" }}>
+              {myVisitsToday.length} visit{myVisitsToday.length === 1 ? "" : "s"} assigned today · {myPendingLabCount} pending lab order{myPendingLabCount === 1 ? "" : "s"}
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <Link href="/calendar" className="button button-secondary">My schedule</Link>
+            <Link href="/labs" className="button button-secondary">Lab cases</Link>
+          </div>
+        </section>
       )}
 
       {/* ── KPI Cards ─────────────────────────────────────── */}

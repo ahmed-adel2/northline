@@ -6,6 +6,7 @@ import { getDb, invoices, patients, staffMembers } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
 import { str, opt } from "@/lib/form";
+import { generateRefCode, todayISO } from "@/lib/format";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DOCTOR_ROLES = ["dentist", "owner"] as const;
@@ -14,12 +15,16 @@ export async function createInvoice(formData: FormData) {
   const s = await requirePerm("invoices:write");
   const patientId = str(formData, "patientId");
   const doctorId = opt(formData, "doctorId");
-  const subtotal = parseFloat(str(formData, "subtotal")) || 0;
+  const subtotalRaw = str(formData, "subtotal");
+  const subtotal = Number(subtotalRaw);
   const vatSelection = formData.get("includeVat");
   const dueDate = str(formData, "dueDate");
   const insurance = opt(formData, "insurance");
   const notes = opt(formData, "notes");
 
+  if (!subtotalRaw || !Number.isFinite(subtotal) || subtotal <= 0 || subtotal > 1000000000) {
+    return { ok: false, error: "Enter a subtotal greater than zero." };
+  }
   if (vatSelection !== null && vatSelection !== "true" && vatSelection !== "false") {
     return { ok: false, error: "Choose whether VAT applies to this invoice." };
   }
@@ -45,8 +50,8 @@ export async function createInvoice(formData: FormData) {
     if (p) patientName = p.fullName;
   }
 
-  const invoiceNo = `INV-${String(Date.now()).slice(-4)}`;
-  const issueDate = new Date().toISOString().slice(0, 10);
+  const invoiceNo = generateRefCode("INV");
+  const issueDate = todayISO();
   const items = [
     { description: "Dental Procedure Consultation & Service", quantity: 1, unitPrice: subtotal, total: subtotal },
   ];
@@ -82,41 +87,48 @@ export async function createInvoice(formData: FormData) {
 
 export async function recordInvoicePayment(invoiceId: string, amount: number, paymentMethod: string) {
   const s = await requirePerm("invoices:write");
-  if (amount <= 0) return { ok: false, error: "Invalid payment amount" };
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: "Invalid payment amount" };
+  if (!UUID.test(invoiceId)) return { ok: false, error: "Select a valid invoice." };
 
   const db = getDb();
-  const [inv] = await db.select().from(invoices).where(eq(invoices.id, invoiceId)).limit(1);
-  if (!inv) return { ok: false, error: "Invoice not found" };
+  const result = await db.transaction(async (tx) => {
+    const [inv] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId)).for("update").limit(1);
+    if (!inv) return { error: "Invoice not found" };
 
-  const total = parseFloat(inv.total) || 0;
-  const paid = parseFloat(inv.paid) || 0;
-  const newPaid = paid + amount;
-  const newBalance = Math.max(0, total - newPaid);
-  const newStatus = newBalance === 0 ? "paid" : "partial";
+    const total = parseFloat(inv.total) || 0;
+    const paid = parseFloat(inv.paid) || 0;
+    const newPaid = paid + amount;
+    const newBalance = Math.max(0, total - newPaid);
+    const newStatus = newBalance === 0 ? "paid" : "partial";
 
-  const [updated] = await db
-    .update(invoices)
-    .set({
-      paid: String(newPaid),
-      balance: String(newBalance),
-      status: newStatus,
-      paymentMethod,
-      updatedAt: new Date(),
-    })
-    .where(eq(invoices.id, invoiceId))
-    .returning();
+    const [updated] = await tx
+      .update(invoices)
+      .set({
+        paid: String(newPaid),
+        balance: String(newBalance),
+        status: newStatus,
+        paymentMethod,
+        updatedAt: new Date(),
+      })
+      .where(eq(invoices.id, invoiceId))
+      .returning();
+
+    return { inv, updated, newPaid, newBalance, newStatus };
+  });
+
+  if ("error" in result) return { ok: false, error: result.error };
 
   await logAudit(s, {
     action: "payment_confirmation",
     entity: "invoice",
     entityId: invoiceId,
-    before: { paid: inv.paid, balance: inv.balance, status: inv.status },
-    after: { payment: amount, newPaid, newBalance, status: newStatus, paymentMethod },
+    before: { paid: result.inv.paid, balance: result.inv.balance, status: result.inv.status },
+    after: { payment: amount, newPaid: result.newPaid, newBalance: result.newBalance, status: result.newStatus, paymentMethod },
   });
 
   revalidatePath("/invoices");
   revalidatePath("/analytics");
-  return { ok: true, data: updated };
+  return { ok: true, data: result.updated };
 }
 
 export async function updateInvoice(invoiceId: string, formData: FormData) {

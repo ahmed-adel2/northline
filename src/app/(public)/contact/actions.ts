@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getDb, appointmentReservations, appointments, clinicSettings, patientNotifications, patients, staffMembers } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { isDate, isTime, str, type FormState } from "@/lib/form";
-import { addDays, clinicDateTimeToDate, currentClinicTime, fmtDate, fmtTime, todayISO } from "@/lib/format";
+import { addDays, clinicDateTimeToDate, currentClinicTime, fmtDate, fmtTime, normalizeLocalPhone, todayISO } from "@/lib/format";
 import { requirePerm } from "@/lib/auth";
 import { DEFAULT_OPENING_HOURS, type OpeningHour } from "@/lib/public-clinic-settings";
 import { getCurrentPatientAccount } from "@/lib/patient-account";
@@ -33,7 +33,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 export async function createAppointmentReservation(formData: FormData): Promise<FormState> {
   const patientName = str(formData, "name");
-  const phone = str(formData, "phone");
+  const phone = normalizeLocalPhone(str(formData, "phone"));
   const visitReason = str(formData, "visitReason") || "Consultation";
   const requestedDate = str(formData, "requestedDate");
   const requestedTime = str(formData, "requestedTime");
@@ -189,13 +189,22 @@ export async function confirmAppointmentReservation(_: FormState, formData: Form
         )).limit(1))[0]
       : undefined;
     if (!resolvedPatient) {
+      const normalizedReservationPhone = normalizeLocalPhone(reservation.phone);
       const phoneMatches = await tx.select({
         id: patients.id,
         patientNo: patients.patientNo,
         portalNotificationsEnabled: patients.portalNotificationsEnabled,
       }).from(patients).where(and(
         isNull(patients.archivedAt),
-        sql`regexp_replace(${patients.phone}, '[^0-9]', '', 'g') = regexp_replace(${reservation.phone}, '[^0-9]', '', 'g')`,
+        sql`CASE
+          WHEN regexp_replace(${patients.phone}, '[^0-9]', '', 'g') LIKE '00201%' AND length(regexp_replace(${patients.phone}, '[^0-9]', '', 'g')) >= 13
+            THEN '0' || substring(regexp_replace(${patients.phone}, '[^0-9]', '', 'g') from 5)
+          WHEN regexp_replace(${patients.phone}, '[^0-9]', '', 'g') LIKE '201%' AND length(regexp_replace(${patients.phone}, '[^0-9]', '', 'g')) = 12
+            THEN '0' || substring(regexp_replace(${patients.phone}, '[^0-9]', '', 'g') from 3)
+          WHEN regexp_replace(${patients.phone}, '[^0-9]', '', 'g') LIKE '1%' AND length(regexp_replace(${patients.phone}, '[^0-9]', '', 'g')) = 10
+            THEN '0' || regexp_replace(${patients.phone}, '[^0-9]', '', 'g')
+          ELSE regexp_replace(${patients.phone}, '[^0-9]', '', 'g')
+        END = ${normalizedReservationPhone}`,
       )).limit(2);
       if (phoneMatches.length > 1) return { error: "More than one patient record matches this phone. Resolve the duplicate before confirming." };
       resolvedPatient = phoneMatches[0];
@@ -203,7 +212,7 @@ export async function confirmAppointmentReservation(_: FormState, formData: Form
     if (!resolvedPatient) {
       const [createdPatient] = await tx.insert(patients).values({
         fullName: reservation.patientName,
-        phone: reservation.phone,
+        phone: normalizeLocalPhone(reservation.phone),
         status: "active",
         isDemo: false,
       }).returning({

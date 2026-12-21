@@ -8,7 +8,7 @@ import { ArrowUpRight } from "@/components/icons";
 import { createInsuranceClaim, approveInsuranceClaim, deleteInsuranceClaim, recordInsuranceReimbursement, updateInsuranceClaim } from "./actions";
 import type { InsuranceClaim, InsuranceReimbursement } from "@/db";
 
-const CLAIM_FILTERS = ["All", "submitted", "approved", "partial", "rejected", "draft"];
+const CLAIM_FILTERS = ["All", "submitted", "approved", "partial", "paid", "rejected", "draft"];
 const CLAIM_HISTORY_LIMIT = 10;
 
 type ClaimHistoryRange = "last-week" | "last-month" | "all-history";
@@ -144,6 +144,8 @@ function InsuranceClaimActions({
 export function InsuranceClient({
   initialClaims,
   patients,
+  doctors = [],
+  invoiceDoctors = {},
   initialReimbursements,
   canViewReimbursements,
   canManageReimbursements,
@@ -151,6 +153,8 @@ export function InsuranceClient({
 }: {
   initialClaims: InsuranceClaim[];
   patients: Array<{ id: string; name: string }>;
+  doctors?: Array<{ id: string; name: string; commissionRate: number; active: boolean }>;
+  invoiceDoctors?: Record<string, { doctorName: string; commissionRate: number }>;
   initialReimbursements: ReimbursementRow[];
   canViewReimbursements: boolean;
   canManageReimbursements: boolean;
@@ -176,12 +180,13 @@ export function InsuranceClient({
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState("");
   const [editValues, setEditValues] = useState({
-    patientId: "", claimNo: "", insurance: "", memberId: "", submittedDate: "",
+    patientId: "", doctorId: "", claimNo: "", insurance: "", memberId: "", submittedDate: "",
     amount: "", approvedAmount: "", status: "submitted", rejectionReason: "", notes: "", invoiceId: "",
   });
 
   // New claim form state
   const [newPatientId, setNewPatientId] = useState(patients[0]?.id || "");
+  const [newDoctorId, setNewDoctorId] = useState("");
   const [newInsurer, setNewInsurer] = useState("Misr Insurance");
   const [newMemberId, setNewMemberId] = useState("MI-99881122");
   const [newAmount, setNewAmount] = useState("450");
@@ -214,6 +219,32 @@ export function InsuranceClient({
     return { reimbursementsByClaim: byClaim, reimbursedByClaim: totals };
   }, [reimbursements]);
 
+  const doctorsById = useMemo(
+    () => new Map(doctors.map((doctor) => [doctor.id, doctor])),
+    [doctors],
+  );
+
+  const getClaimFinancials = (claim: InsuranceClaim) => {
+    const directDoctor = claim.doctorId ? doctorsById.get(claim.doctorId) : undefined;
+    const key = claim.invoiceId?.trim().toLowerCase() ?? "";
+    const invoiceDoctor = key ? invoiceDoctors[key] : undefined;
+    const doctorName = directDoctor?.name ?? invoiceDoctor?.doctorName ?? null;
+    const rate = directDoctor?.commissionRate ?? invoiceDoctor?.commissionRate ?? 0;
+    const hasDoctor = Boolean(doctorName);
+    const received = reimbursedByClaim.get(claim.id) ?? 0;
+    const claimed = Number(claim.amount) || 0;
+    const approved = claim.approvedAmount !== null ? Number(claim.approvedAmount) || 0 : null;
+    const pending =
+      claim.status === "rejected" || claim.status === "draft"
+        ? 0
+        : claim.status === "approved" || claim.status === "partial" || claim.status === "paid"
+          ? Math.max(0, (approved ?? claimed) - received)
+          : claimed;
+    const doctorShare = hasDoctor ? Number(((received * rate) / 100).toFixed(2)) : null;
+    const pendingShare = hasDoctor ? Number(((pending * rate) / 100).toFixed(2)) : null;
+    return { doctorName, commissionRate: rate, received, pending, doctorShare, pendingShare };
+  };
+
   const handleExportClaimHistory = () => {
     const today = todayISO();
     const cutoff = historyExportRange === "last-week"
@@ -226,14 +257,18 @@ export function InsuranceClient({
       (claim.submittedDate !== null && claim.submittedDate >= cutoff && claim.submittedDate <= today),
     );
     const rows = exportClaims.flatMap((claim) => {
+      const fin = getClaimFinancials(claim);
       const claimDetails = [
         claim.claimNo,
         claim.patientName,
+        fin.doctorName ?? "",
         claim.insurance,
         claim.memberId ?? "",
         claim.submittedDate ?? "",
         claim.amount,
         claim.approvedAmount ?? "",
+        fin.pending.toFixed(2),
+        fin.doctorShare !== null ? fin.doctorShare.toFixed(2) : "",
         claim.status,
         claim.rejectionReason ?? "",
         claim.notes ?? "",
@@ -248,7 +283,7 @@ export function InsuranceClient({
 
     downloadCsv(
       `Northline-Insurance-History-${historyExportRange}-${today}.csv`,
-      ["Claim ID", "Patient", "Insurance Provider", "Policy / Member ID", "Submitted", "Claimed (EGP)", "Approved (EGP)", "Status", "Rejection Reason", "Notes", "Received Date", "Amount Received (EGP)", "Reference"],
+      ["Claim ID", "Patient", "Doctor", "Insurance Provider", "Policy / Member ID", "Submitted", "Claimed (EGP)", "Approved (EGP)", "Pending (EGP)", "Doctor Share (EGP)", "Status", "Rejection Reason", "Notes", "Received Date", "Amount Received (EGP)", "Reference"],
       rows,
     );
   };
@@ -277,7 +312,7 @@ export function InsuranceClient({
   }, [filteredClaims]);
 
   const approvedTotal = useMemo(
-    () => claims.filter((c) => c.status === "approved" || c.status === "partial").reduce((s, c) => s + (parseFloat(c.approvedAmount ?? "0") || 0), 0),
+    () => claims.filter((c) => c.status === "approved" || c.status === "partial" || c.status === "paid").reduce((s, c) => s + (parseFloat(c.approvedAmount ?? "0") || 0), 0),
     [claims]
   );
   const pendingTotal = useMemo(
@@ -314,6 +349,7 @@ export function InsuranceClient({
     setNewClaimError("");
     const fd = new FormData();
     fd.append("patientId", newPatientId);
+    if (newDoctorId) fd.append("doctorId", newDoctorId);
     fd.append("insurance", newInsurer);
     fd.append("memberId", newMemberId);
     fd.append("amount", newAmount);
@@ -327,6 +363,7 @@ export function InsuranceClient({
       }
       setClaims([res.data, ...claims]);
       setIsModalOpen(false);
+      setNewDoctorId("");
       setNewNotes("");
     } catch (err) {
       setNewClaimError(err instanceof Error ? err.message : "The claim could not be submitted.");
@@ -362,6 +399,8 @@ export function InsuranceClient({
         return;
       }
       setClaims((current) => current.filter((item) => item.id !== claim.id));
+      setReimbursements((current) => current.filter((item) => item.claimId !== claim.id));
+      router.refresh();
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "The claim could not be deleted.");
     }
@@ -384,6 +423,13 @@ export function InsuranceClient({
         { ...result.data, claimNo: claim?.claimNo ?? "Claim" },
         ...current,
       ]);
+      if (result.claimStatus) {
+        setClaims((current) =>
+          current.map((item) =>
+            item.id === result.data.claimId ? { ...item, status: result.claimStatus } : item,
+          ),
+        );
+      }
       form.reset();
       setReimbursementSuccess("Reimbursement recorded as received.");
       router.refresh();
@@ -399,6 +445,7 @@ export function InsuranceClient({
     setEditError("");
     setEditValues({
       patientId: claim.patientId ?? "",
+      doctorId: claim.doctorId ?? "",
       claimNo: claim.claimNo,
       insurance: claim.insurance,
       memberId: claim.memberId ?? "",
@@ -576,21 +623,27 @@ export function InsuranceClient({
             <tr>
               <th>Claim ID</th>
               <th>Patient</th>
+              <th>Doctor</th>
               <th>Insurance Provider</th>
               <th>Policy / Member ID</th>
               <th>Submitted</th>
               <th>Claimed (EGP)</th>
               <th>Approved (EGP)</th>
+              <th>Pending (EGP)</th>
+              <th>Doctor Share</th>
               <th>Status</th>
               {canViewReimbursements && <th>References</th>}
               <th>Action</th>
             </tr>
           </thead>
           <tbody>
-            {visibleClaims.map((c) => (
+            {visibleClaims.map((c) => {
+              const fin = getClaimFinancials(c);
+              return (
               <tr key={c.id}>
                 <td data-label="Claim ID" style={{ fontWeight: 650, fontFamily: "var(--font-geist-mono)" }}>{c.claimNo}</td>
                 <td data-label="Patient" style={{ fontWeight: 600 }}>{c.patientName}</td>
+                <td data-label="Doctor">{fin.doctorName ?? "—"}</td>
                 <td data-label="Insurance Provider">
                   <span className="insurance-pill">{c.insurance}</span>
                 </td>
@@ -599,6 +652,21 @@ export function InsuranceClient({
                 <td data-label="Claimed (EGP)" style={{ fontFamily: "var(--font-geist-mono)" }}>EGP {formatCurrency(parseFloat(c.amount) || 0)}</td>
                 <td data-label="Approved (EGP)" style={{ fontFamily: "var(--font-geist-mono)", fontWeight: 600, color: "var(--clinic-teal)" }}>
                   {c.approvedAmount ? `EGP ${formatCurrency(parseFloat(c.approvedAmount) || 0)}` : "—"}
+                </td>
+                <td data-label="Pending (EGP)" style={{ fontFamily: "var(--font-geist-mono)", color: fin.pending > 0 ? "var(--clinic-warning)" : "var(--clinic-muted)" }}>
+                  EGP {formatCurrency(fin.pending)}
+                </td>
+                <td data-label="Doctor Share" style={{ fontFamily: "var(--font-geist-mono)" }}>
+                  {fin.doctorShare !== null ? (
+                    <>
+                      <strong style={{ color: "var(--clinic-success)" }}>EGP {formatCurrency(fin.doctorShare)}</strong>
+                      {fin.pendingShare !== null && fin.pendingShare > 0 && (
+                        <div style={{ fontSize: "0.72rem", color: "var(--clinic-muted)" }}>
+                          Pending: EGP {formatCurrency(fin.pendingShare)}
+                        </div>
+                      )}
+                    </>
+                  ) : "—"}
                 </td>
                 <td data-label="Status">
                   <span className={`badge badge-claim-${c.status}`}>{c.status}</span>
@@ -619,15 +687,16 @@ export function InsuranceClient({
                   <InsuranceClaimActions
                     claim={c}
                     canWrite={canWrite}
-                    canApprove={!["approved", "partial", "rejected"].includes(c.status)}
-                    canDelete={(reimbursementsByClaim.get(c.id)?.length ?? 0) === 0}
+                    canApprove={!["approved", "partial", "paid", "rejected"].includes(c.status)}
+                    canDelete
                     onEdit={() => openEditClaim(c)}
                     onApprove={() => handleApproveClaim(c.id)}
                     onDelete={() => void handleDeleteClaim(c)}
                   />
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -723,6 +792,26 @@ export function InsuranceClient({
                   >
                     {patients.map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="modal-field">
+                  <label htmlFor="new-claim-doctor">
+                    Treating Dentist
+                    <span className="modal-field-hint">Tracks pending &amp; doctor share</span>
+                  </label>
+                  <select
+                    id="new-claim-doctor"
+                    value={newDoctorId}
+                    onChange={(e) => setNewDoctorId(e.target.value)}
+                    className="modal-select"
+                  >
+                    <option value="">No assigned dentist</option>
+                    {doctors.filter((d) => d.active).map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({d.commissionRate}%)
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -824,6 +913,17 @@ export function InsuranceClient({
                     {patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.name}</option>)}
                   </select>
                 </div>
+                <div className="modal-field">
+                  <label htmlFor="edit-doctor">Treating dentist</label>
+                  <select id="edit-doctor" name="doctorId" className="modal-select" value={editValues.doctorId} onChange={(e) => setEditValues({ ...editValues, doctorId: e.target.value })}>
+                    <option value="">No assigned dentist</option>
+                    {doctors.filter((d) => d.active || d.id === editValues.doctorId).map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({d.commissionRate}%){d.active ? "" : " (inactive)"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div className="modal-grid-2">
                   <div className="modal-field"><label htmlFor="edit-claim-no">Claim number</label><input id="edit-claim-no" name="claimNo" required className="modal-input" value={editValues.claimNo} onChange={(e) => setEditValues({ ...editValues, claimNo: e.target.value })} /></div>
                   <div className="modal-field"><label htmlFor="edit-insurance">Insurance provider</label><input id="edit-insurance" name="insurance" required className="modal-input" value={editValues.insurance} onChange={(e) => setEditValues({ ...editValues, insurance: e.target.value })} /></div>
@@ -838,7 +938,7 @@ export function InsuranceClient({
                 </div>
                 <div className="modal-grid-2">
                   <div className="modal-field"><label htmlFor="edit-status">Status</label><select id="edit-status" name="status" className="modal-select" value={editValues.status} onChange={(e) => setEditValues({ ...editValues, status: e.target.value })}>
-                    {[...new Set(["draft", "submitted", "pending", "approved", "partial", "rejected", editValues.status])].map((status) => <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>)}
+                    {[...new Set(["draft", "submitted", "pending", "approved", "partial", "paid", "rejected", editValues.status])].map((status) => <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>)}
                   </select></div>
                   <div className="modal-field"><label htmlFor="edit-invoice-id">Linked invoice ID</label><input id="edit-invoice-id" name="invoiceId" className="modal-input" value={editValues.invoiceId} onChange={(e) => setEditValues({ ...editValues, invoiceId: e.target.value })} /></div>
                 </div>

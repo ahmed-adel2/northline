@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { getDb, labOrders, patients } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
-import { str, opt } from "@/lib/form";
+import { isDate, str, opt } from "@/lib/form";
+import { generateRefCode, todayISO } from "@/lib/format";
 
 const LAB_STATUSES = ["sent", "in-production", "shipped", "received", "delivered", "rejected"] as const;
 
@@ -17,8 +18,13 @@ export async function createLabOrder(formData: FormData) {
   const workType = str(formData, "workType");
   const tooth = opt(formData, "tooth");
   const expectedDate = str(formData, "expectedDate");
-  const cost = parseFloat(str(formData, "cost")) || 0;
+  const cost = Number(str(formData, "cost") || "0");
   const notes = opt(formData, "notes");
+
+  if (!labName || labName.length > 120) return { ok: false, error: "Enter a valid lab name." };
+  if (!workType || workType.length > 120) return { ok: false, error: "Enter the type of lab work." };
+  if (!isDate(expectedDate)) return { ok: false, error: "Choose a valid expected delivery date." };
+  if (!Number.isFinite(cost) || cost < 0 || cost > 100000000) return { ok: false, error: "Enter a valid non-negative lab cost." };
 
   const db = getDb();
   let patientName = "Patient";
@@ -27,8 +33,8 @@ export async function createLabOrder(formData: FormData) {
     if (p) patientName = p.fullName;
   }
 
-  const orderNo = `LAB-${String(Date.now()).slice(-4)}`;
-  const sentDate = new Date().toISOString().slice(0, 10);
+  const orderNo = generateRefCode("LAB");
+  const sentDate = todayISO();
 
   const [created] = await db
     .insert(labOrders)
@@ -66,7 +72,7 @@ export async function updateLabStatus(orderId: string, nextStatus: string) {
 
   const isBeforeReceipt = ["sent", "in-production", "shipped"].includes(nextStatus);
   const receivedDate = nextStatus === "received"
-    ? new Date().toISOString().slice(0, 10)
+    ? todayISO()
     : isBeforeReceipt
       ? null
       : order.receivedDate;

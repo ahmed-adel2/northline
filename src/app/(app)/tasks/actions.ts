@@ -42,8 +42,12 @@ export async function createTask(_: FormState, f: FormData): Promise<FormState> 
   return { ok: true };
 }
 
+const TASK_STATUSES = ["open", "in-progress", "done"] as const;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export async function setTaskStatus(id: string, status: "open" | "in-progress" | "done") {
   const s = await requirePerm("tasks:write");
+  if (!UUID.test(id) || !TASK_STATUSES.includes(status)) return;
   await getDb().update(tasks).set({ status, updatedAt: new Date() }).where(eq(tasks.id, id));
   await logAudit(s, { action: `status:${status}`, entity: "task", entityId: id });
   revalidatePath("/tasks");

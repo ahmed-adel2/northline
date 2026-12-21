@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import type { FormState } from "@/lib/form";
-import { fmtDate, fmtTime } from "@/lib/format";
+import { fmtDate, fmtTime, waLink } from "@/lib/format";
 import { confirmAppointmentReservation } from "@/app/(public)/contact/actions";
 import { declineAppointmentReservation, resolveCancellationRequest } from "./actions";
 
@@ -24,6 +24,17 @@ type Cancellation = {
   date: string;
   time: string;
   requestedAt: Date | null;
+};
+
+type RecoveryVisit = {
+  id: string;
+  patientName: string;
+  phone: string;
+  date: string;
+  time: string;
+  procedure: string;
+  status: string;
+  doctorName: string | null;
 };
 
 function ReservationCard({
@@ -138,11 +149,13 @@ function CancellationCard({ cancellation, canManage }: { cancellation: Cancellat
 export function ReservationQueueClient({
   reservations,
   cancellations,
+  recovery,
   doctors,
   canManage,
 }: {
   reservations: Reservation[];
   cancellations: Cancellation[];
+  recovery: RecoveryVisit[];
   doctors: Array<{ id: string; fullName: string }>;
   canManage: boolean;
 }) {
@@ -181,6 +194,52 @@ export function ReservationQueueClient({
         ) : (
           <div className="card" style={{ padding: "1.5rem" }}>
             <p style={{ margin: 0 }}>No cancellation requests are waiting for review.</p>
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="recovery-queue-title" style={{ display: "grid", gap: "0.85rem" }}>
+        <div className="card-header">
+          <h2 id="recovery-queue-title">No-show &amp; cancelled recovery <span className={`badge min-h-7 ml-1 ${recovery.length > 0 ? "badge-pending" : "bg-gray-100"}`}>{recovery.length}</span></h2>
+        </div>
+        {recovery.length ? (
+          <div className="card" style={{ padding: "0.5rem 1.25rem" }}>
+            <ul className="m-list" style={{ gridTemplateColumns: "1fr" }}>
+              {recovery.map((visit) => {
+                const internationalPhone = visit.phone.startsWith("01") && visit.phone.length === 11
+                  ? `2${visit.phone}`
+                  : visit.phone;
+                const message = `Hello ${visit.patientName}, we noticed we missed you for your ${visit.procedure} appointment on ${fmtDate(visit.date)}. Would you like to pick a new time with us at Northline Dental Clinic?`;
+                return (
+                  <li key={visit.id}>
+                    <div className="m-row">
+                      <div className="m-row-main">
+                        <span className="m-row-title">{visit.patientName}</span>
+                        <span className={`badge badge-${visit.status}`}>{visit.status}</span>
+                      </div>
+                      <div className="m-row-sub">
+                        {fmtDate(visit.date)} at {fmtTime(visit.time)} · {visit.procedure}
+                        {visit.doctorName ? ` · ${visit.doctorName}` : ""} · {visit.phone}
+                      </div>
+                      <span className="m-row-end">
+                        <a
+                          href={waLink(internationalPhone, message)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="button button-secondary"
+                        >
+                          WhatsApp rebook
+                        </a>
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : (
+          <div className="card" style={{ padding: "1.5rem" }}>
+            <p style={{ margin: 0 }}>No cancelled or no-show visits in the last 14 days.</p>
           </div>
         )}
       </section>

@@ -392,7 +392,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           <div>
             <h2>Doctor commission shares</h2>
             <p style={{ margin: "0.25rem 0 0", color: "var(--clinic-muted)", fontSize: "0.78rem" }}>
-              Non-draft invoice totals by issue date, including unpaid invoices; shares use each doctor&apos;s current commission rate.
+              Doctor share is calculated from confirmed paid invoices only; unpaid amounts stay in pending until paid.
             </p>
           </div>
           <span style={{ fontSize: "0.75rem", color: "var(--clinic-muted)" }}>{data.periodLabel}</span>
@@ -402,15 +402,17 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
             <thead>
               <tr>
                 <th scope="col">Doctor</th>
-                <th scope="col" style={{ textAlign: "right" }}>Invoice total</th>
+                <th scope="col" style={{ textAlign: "right" }}>Confirmed paid</th>
+                <th scope="col" style={{ textAlign: "right" }}>Pending payment</th>
                 <th scope="col" style={{ textAlign: "right" }}>Commission rate</th>
                 <th scope="col" style={{ textAlign: "right" }}>Doctor share</th>
+                <th scope="col" style={{ textAlign: "right" }}>Pending share</th>
               </tr>
             </thead>
             <tbody>
               {data.doctorShares.length === 0 ? (
                 <tr>
-                  <td colSpan={4} style={{ textAlign: "center", color: "var(--clinic-muted)", padding: "1.5rem" }}>
+                  <td colSpan={6} style={{ textAlign: "center", color: "var(--clinic-muted)", padding: "1.5rem" }}>
                     No attributed invoices for {data.periodLabel.toLowerCase()}.
                   </td>
                 </tr>
@@ -418,10 +420,16 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
                 data.doctorShares.map((doctor) => (
                   <tr key={doctor.doctorId}>
                     <td style={{ fontWeight: 600 }}>{doctor.doctorName}</td>
-                    <td className="numeric" style={{ textAlign: "right" }}>EGP {formatCurrency(doctor.invoiceTotal)}</td>
+                    <td className="numeric" style={{ textAlign: "right" }}>EGP {formatCurrency(doctor.confirmedPaid)}</td>
+                    <td className="numeric" style={{ textAlign: "right", color: "var(--clinic-warning)" }}>
+                      EGP {formatCurrency(doctor.pendingPayment)}
+                    </td>
                     <td className="numeric" style={{ textAlign: "right" }}>{doctor.commissionRate}%</td>
-                    <td className="numeric" style={{ textAlign: "right", fontWeight: 700 }}>
+                    <td className="numeric" style={{ textAlign: "right", fontWeight: 700, color: "var(--clinic-success)" }}>
                       EGP {formatCurrency(doctor.doctorShare)}
+                    </td>
+                    <td className="numeric" style={{ textAlign: "right", color: "var(--clinic-muted)" }}>
+                      EGP {formatCurrency(doctor.pendingShare)}
                     </td>
                   </tr>
                 ))

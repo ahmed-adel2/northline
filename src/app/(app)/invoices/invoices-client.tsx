@@ -804,7 +804,7 @@ export function InvoicesClient({
                   Cancel
                 </button>
                 <button type="submit" disabled={submitting} className="button button-primary">
-                  {submitting ? "Saving to database..." : "Confirm & Save to DB"}
+                  {submitting ? "Saving to database..." : "Confirm Payment"}
                 </button>
               </div>
             </form>

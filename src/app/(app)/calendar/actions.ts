@@ -3,11 +3,11 @@
 import { and, eq, gt, lt, ne, notInArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { appointments, getDb, patientNotifications, patients } from "@/db";
+import { appointments, getDb, patientNotifications, patients, tasks } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
 import { FormState, isDate, isTime, opt, str } from "@/lib/form";
-import { fmtDate, fmtTime } from "@/lib/format";
+import { addDays, clinicDateTimeToDate, fmtDate, fmtTime } from "@/lib/format";
 
 const STATUSES = ["scheduled", "confirmed", "checked-in", "in-progress", "completed", "no-show", "cancelled"] as const;
 type Status = (typeof STATUSES)[number];
@@ -170,6 +170,33 @@ export async function updateAppointment(id: string, _: FormState, f: FormData): 
       `Your appointment has been moved to ${fmtDate(v.apptDate)} at ${fmtTime(v.startTime)}.`,
       true,
     );
+    const appointmentDateTime = clinicDateTimeToDate(v.apptDate, v.startTime);
+    const reminderAt = new Date(appointmentDateTime.getTime() - 24 * 60 * 60 * 1000);
+    if (reminderAt.getTime() > Date.now()) {
+      const [patient] = await db.select({
+        portalNotificationsEnabled: patients.portalNotificationsEnabled,
+      }).from(patients).where(eq(patients.id, before.patientId)).limit(1);
+      if (patient?.portalNotificationsEnabled) {
+        await db.insert(patientNotifications).values({
+          patientId: before.patientId,
+          appointmentId: id,
+          kind: "appointment-reminder",
+          title: "Appointment reminder",
+          message: `Your rescheduled appointment is on ${fmtDate(v.apptDate)} at ${fmtTime(v.startTime)}.`,
+          scheduledAt: reminderAt,
+        }).onConflictDoUpdate({
+          target: [patientNotifications.appointmentId, patientNotifications.kind],
+          set: {
+            title: "Appointment reminder",
+            message: `Your rescheduled appointment is on ${fmtDate(v.apptDate)} at ${fmtTime(v.startTime)}.`,
+            scheduledAt: reminderAt,
+            readAt: null,
+            cancelledAt: null,
+            updatedAt: new Date(),
+          },
+        });
+      }
+    }
   }
   await logAudit(s, { action: rescheduled ? "reschedule" : "update", entity: "appointment", entityId: id, before, after });
   revalidatePath("/calendar");
@@ -184,7 +211,12 @@ export async function setAppointmentStatus(id: string, status: string) {
   const db = getDb();
   const [before] = await db.select().from(appointments).where(eq(appointments.id, id)).limit(1);
   if (!before) return;
-  await db.update(appointments).set({ status: status as Status, updatedAt: new Date() }).where(eq(appointments.id, id));
+  const clearCancellationRequest = ["cancelled", "completed", "no-show", "checked-in"].includes(status);
+  await db.update(appointments).set({
+    status: status as Status,
+    ...(clearCancellationRequest ? { cancellationRequestedAt: null } : {}),
+    updatedAt: new Date(),
+  }).where(eq(appointments.id, id));
   if (status === "cancelled" && before.status !== "cancelled") {
     await notifyPatient(
       before.patientId,
@@ -195,6 +227,39 @@ export async function setAppointmentStatus(id: string, status: string) {
       true,
     );
     revalidatePath("/account");
+  }
+  if (status === "completed" && before.status !== "completed") {
+    const recallDate = addDays(before.apptDate, 180);
+    const [patient] = await db.select({
+      fullName: patients.fullName,
+      portalNotificationsEnabled: patients.portalNotificationsEnabled,
+    }).from(patients).where(eq(patients.id, before.patientId)).limit(1);
+    if (patient) {
+      await db.insert(tasks).values({
+        title: `6-month recall: ${patient.fullName}`,
+        description: `Follow up with ${patient.fullName} for their 6-month hygiene/check-up recall after "${before.procedure}" on ${fmtDate(before.apptDate)}.`,
+        type: "Call",
+        priority: "medium",
+        status: "open",
+        patientId: before.patientId,
+        dueDate: recallDate,
+        createdBy: "Recall Loop",
+        sourceKey: `recall:${id}`,
+      }).onConflictDoNothing();
+      if (patient.portalNotificationsEnabled) {
+        const recallAt = clinicDateTimeToDate(recallDate, "09:00");
+        await db.insert(patientNotifications).values({
+          patientId: before.patientId,
+          appointmentId: id,
+          kind: "recall-6-month",
+          title: "Time for your 6-month check-up",
+          message: `It has been 6 months since your ${before.procedure} visit on ${fmtDate(before.apptDate)}. Book a routine check-up to keep your smile healthy.`,
+          scheduledAt: recallAt,
+        }).onConflictDoNothing();
+      }
+      revalidatePath("/tasks");
+      revalidatePath("/account");
+    }
   }
   await logAudit(s, { action: `status:${status}`, entity: "appointment", entityId: id, before: { status: before.status }, after: { status } });
   revalidatePath("/calendar");

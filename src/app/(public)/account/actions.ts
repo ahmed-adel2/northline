@@ -6,7 +6,7 @@ import { getDb, appointments, patientNotifications, patients } from "@/db";
 import { logAudit } from "@/lib/audit";
 import type { FormState } from "@/lib/form";
 import { getCurrentPatientAccount } from "@/lib/patient-account";
-import { clinicDateTimeToDate, currentClinicTime, todayISO } from "@/lib/format";
+import { clinicDateTimeToDate, currentClinicTime, fmtDate, fmtTime, todayISO } from "@/lib/format";
 
 export async function setPortalNotificationsEnabled(_: FormState, formData: FormData): Promise<FormState> {
   const value = formData.get("enabled");
@@ -91,7 +91,7 @@ export async function setPortalNotificationsEnabled(_: FormState, formData: Form
           appointmentId: appointment.id,
           kind: "appointment-reminder",
           title: "Appointment reminder",
-          message: "An upcoming appointment reminder is scheduled in your account.",
+          message: `Your appointment is scheduled for ${fmtDate(appointment.date)} at ${fmtTime(appointment.time)}.`,
           scheduledAt,
         }).onConflictDoNothing();
       }

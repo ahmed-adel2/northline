@@ -2,6 +2,7 @@ import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { getDb, patients } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requireViewAccess } from "@/lib/auth";
+import { clinicDateKey, todayISO } from "@/lib/format";
 
 const FILTERS = ["all", "active", "overdue", "inactive"] as const;
 
@@ -78,7 +79,7 @@ export async function GET(request: Request) {
       row.dob,
       row.gender,
       row.bloodType,
-      row.createdAt.toISOString().slice(0, 10),
+      clinicDateKey(row.createdAt),
     ]),
   ]
     .map((row) => row.map(csvCell).join(","))
@@ -90,7 +91,7 @@ export async function GET(request: Request) {
     after: { recordCount: rows.length, status, hasSearch: Boolean(query) },
   });
 
-  const filename = `northline-patients-${status}-${new Date().toISOString().slice(0, 10)}.csv`;
+  const filename = `northline-patients-${status}-${todayISO()}.csv`;
   return new Response(`\uFEFF${csv}`, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

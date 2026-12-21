@@ -1,16 +1,16 @@
-import { auth, currentUser } from "@clerk/nextjs/server";
-import { and, asc, desc, eq, gt, inArray, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
+import { auth } from "@clerk/nextjs/server";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import {
   appointmentReservations,
   appointments,
-  clinicSettings,
   getDb,
   patientNotifications,
-  patients,
 } from "@/db";
 import { isNorthlineOrgMember } from "@/lib/auth";
-import { currentClinicTime, fmtDate, fmtDateTime, fmtTime, todayISO } from "@/lib/format";
+import { addDays, currentClinicTime, fmtDate, fmtDateTime, fmtTime, todayISO } from "@/lib/format";
+import { getCurrentPatientAccount } from "@/lib/patient-account";
+import { getPublicClinicSettings } from "@/lib/public-clinic-settings";
 import { MarkPatientNotificationRead, PatientNotificationPreference } from "./account-actions-client";
 import { getPublicLocale } from "@/lib/public-locale";
 
@@ -58,6 +58,122 @@ function formatDateMentions(message: string) {
   });
 }
 
+function getPostVisitTips(procedure: string, isAr: boolean): { heading: string; tips: string[] } {
+  const lower = procedure.toLowerCase();
+  if (lower.includes("extract") || lower.includes("خلع")) {
+    return isAr
+      ? {
+          heading: "نصائح ما بعد الخلع",
+          tips: [
+            "اضغط برفق على الشاش لمدة ٣٠ إلى ٤٥ دقيقة.",
+            "تجنب المضمضة الشديدة أو استخدام الشاليموه لمدة ٢٤ ساعة.",
+            "تناول أطعمة طرية وباردة وتجنب السوائل الساخنة في اليوم الأول.",
+          ],
+        }
+      : {
+          heading: "After your extraction",
+          tips: [
+            "Keep gentle pressure on the gauze for 30–45 minutes.",
+            "Avoid vigorous rinsing, spitting, or using a straw for 24 hours.",
+            "Choose cool, soft foods and avoid hot drinks today.",
+          ],
+        };
+  }
+  if (lower.includes("rct") || lower.includes("root canal") || lower.includes("عصب")) {
+    return isAr
+      ? {
+          heading: "نصائح بعد علاج العصب",
+          tips: [
+            "تجنب المضغ على السن المعالج حتى تركيب التاج أو الحشوة النهائية.",
+            "بعض الانزعاج البسيط طبيعي خلال ٤٨ ساعة ويمكن التحكم به حسب إرشادات طبيبك.",
+            "تواصل معنا فوراً إذا زاد الألم أو لاحظت تورماً.",
+          ],
+        }
+      : {
+          heading: "After your root canal",
+          tips: [
+            "Avoid chewing hard food on the treated tooth until the final restoration is placed.",
+            "Mild soreness for 24–48 hours is normal; follow your dentist's pain-relief guidance.",
+            "Contact reception if pain worsens or swelling appears.",
+          ],
+        };
+  }
+  if (lower.includes("whiten") || lower.includes("تبييض")) {
+    return isAr
+      ? {
+          heading: "نصائح بعد التبييض",
+          tips: [
+            "تجنب القهوة والشاي والمشروبات الملونة والتدخين لمدة ٤٨ ساعة.",
+            "اشرب الماء بكثرة وتناول أطعمة فاتحة اللون.",
+            "إذا شعرت بحساسية مؤقتة، استخدم معجوناً للأسنان الحساسة.",
+          ],
+        }
+      : {
+          heading: "After your whitening visit",
+          tips: [
+            "Avoid coffee, tea, dark sauces, and smoking for the next 48 hours.",
+            "Drink plenty of water and stick to light-colored foods.",
+            "Use a sensitivity toothpaste if your teeth feel mildly sensitive.",
+          ],
+        };
+  }
+  if (lower.includes("crown") || lower.includes("veneer") || lower.includes("تاج") || lower.includes("فينير")) {
+    return isAr
+      ? {
+          heading: "نصائح بعد التركيبة أو الفينير",
+          tips: [
+            "تجنب الأطعمة اللزجة أو القاسية جداً في أول ٢٤ ساعة.",
+            "حافظ على تنظيف الأسنان بالفرشاة والخيط برفق حول الحواف.",
+            "تواصل معنا إذا شعرت بأن الإطباق غير مريح أو مرتفع.",
+          ],
+        }
+      : {
+          heading: "Caring for your restoration",
+          tips: [
+            "Avoid sticky or very hard foods for the first 24 hours.",
+            "Brush twice daily and floss gently around the edges.",
+            "Let reception know if your bite feels uneven once numbness wears off.",
+          ],
+        };
+  }
+  if (lower.includes("clean") || lower.includes("scaling") || lower.includes("polish") || lower.includes("تنظيف") || lower.includes("جير")) {
+    return isAr
+      ? {
+          heading: "نصائح بعد تنظيف الأسنان",
+          tips: [
+            "انتظر ٣٠ دقيقة قبل تناول الأطعمة أو المشروبات الملونة.",
+            "استمر في التنظيف مرتين يومياً واستخدام خيط الأسنان.",
+            "ننصح بزيارة متابعة كل ٦ أشهر للحفاظ على صحة اللثة.",
+          ],
+        }
+      : {
+          heading: "After your cleaning",
+          tips: [
+            "Wait 30 minutes before eating or drinking dark beverages.",
+            "Brush twice daily and floss gently to protect your gums.",
+            "Plan your next routine hygiene visit in 6 months.",
+          ],
+        };
+  }
+  return isAr
+    ? {
+        heading: "نصائح العناية بعد الزيارة",
+        tips: [
+          "انتظر حتى يزول أثر التخدير قبل تناول الطعام لتجنب عض الشفاه أو الخد.",
+          "حافظ على روتين التنظيف اليومي بالفرشاة والخيط.",
+          "تواصل مع الاستقبال في أي وقت إذا كان لديك أي سؤال حول تعافيك.",
+        ],
+      }
+    : {
+        heading: "Post-visit care check-in",
+        tips: [
+          "Wait until any numbness wears off before eating to avoid biting your cheek or lip.",
+          "Keep up gentle brushing twice a day and daily flossing.",
+          "Message reception anytime if you have questions about your recovery.",
+        ],
+      };
+}
+
 function appointmentStatus(status: string, cancellationRequestedAt: Date | null, isAr: boolean) {
   if (cancellationRequestedAt) return isAr ? "طلب الإلغاء قيد المراجعة" : "Cancellation awaiting review";
   if (status === "confirmed") return isAr ? "مؤكد" : "Confirmed";
@@ -76,117 +192,41 @@ export default async function AccountPage() {
   if (await isNorthlineOrgMember(userId, orgId, orgSlug)) notFound();
 
   const db = getDb();
-  const [settings] = await db
-    .select({ loyaltyEnabled: clinicSettings.loyaltyEnabled })
-    .from(clinicSettings)
-    .limit(1);
-  const loyaltyEnabled = settings?.loyaltyEnabled ?? true;
-
-  const user = await currentUser();
-  const primaryEmail = user?.primaryEmailAddress;
-  const email = primaryEmail?.verification?.status === "verified"
-    ? primaryEmail.emailAddress.trim().toLowerCase()
-    : null;
-  const primaryPhone = user?.primaryPhoneNumber;
-  const username = user?.username?.trim() ?? "";
-  const usernameIsPhone = /^\+?[\d\s().-]+$/.test(username) && username.replace(/\D/g, "").length >= 7;
-  const phoneCandidates = [
-    ...(primaryPhone?.verification?.status === "verified" ? [primaryPhone.phoneNumber] : []),
-    ...(usernameIsPhone ? [username] : []),
-  ].map((phone) => phone.replace(/\s+/g, ""));
-  const matchConditions = [
-    ...(email ? [sql`lower(trim(${patients.email})) = ${email}`] : []),
-    ...phoneCandidates.map((phone) =>
-      sql`regexp_replace(${patients.phone}, '[[:space:]]+', '', 'g') = ${phone}`
-    ),
-  ];
-  const matches = matchConditions.length > 0
-    ? await db
-        .select({
-          id: patients.id,
-          fullName: patients.fullName,
-          loyaltyPoints: patients.loyaltyPoints,
-          portalNotificationsEnabled: patients.portalNotificationsEnabled,
-        })
-        .from(patients)
-        .where(and(or(...matchConditions), isNull(patients.archivedAt)))
-        .limit(2)
-    : [];
-  const patient = matches.length === 1 ? matches[0] : null;
+  const [settings, account, locale] = await Promise.all([
+    getPublicClinicSettings(),
+    getCurrentPatientAccount(),
+    getPublicLocale(),
+  ]);
+  const loyaltyEnabled = settings.loyaltyEnabled;
+  const patient = account.patient;
 
   const today = todayISO();
   const clinicTime = currentClinicTime();
   const now = new Date();
-  const [nextVisitRows, requestRows, declinedReservationRows, cancelledVisitRows, pastVisitRows, notificationRows] = patient
+  const [appointmentRows, reservationRows, notificationRows] = patient
     ? await Promise.all([
         db.select({
           id: appointments.id,
           date: appointments.apptDate,
           time: appointments.startTime,
           status: appointments.status,
+          procedure: appointments.procedure,
+          doctorId: appointments.doctorId,
           cancellationRequestedAt: appointments.cancellationRequestedAt,
         }).from(appointments)
-          .where(and(
-            eq(appointments.patientId, patient.id),
-            eq(appointments.status, "confirmed"),
-            or(
-              gt(appointments.apptDate, today),
-              and(eq(appointments.apptDate, today), gt(appointments.startTime, clinicTime)),
-            ),
-          ))
-          .orderBy(asc(appointments.apptDate), asc(appointments.startTime))
-          .limit(10),
+          .where(eq(appointments.patientId, patient.id))
+          .orderBy(desc(appointments.apptDate), desc(appointments.startTime))
+          .limit(100),
         db.select({
           id: appointmentReservations.id,
           date: appointmentReservations.requestedDate,
           time: appointmentReservations.requestedTime,
+          status: appointmentReservations.status,
+          createdAt: appointmentReservations.createdAt,
         }).from(appointmentReservations)
-          .where(and(
-            eq(appointmentReservations.patientId, patient.id),
-            eq(appointmentReservations.status, "pending"),
-          ))
+          .where(eq(appointmentReservations.patientId, patient.id))
           .orderBy(desc(appointmentReservations.createdAt))
-          .limit(10),
-        db.select({
-          id: appointmentReservations.id,
-          date: appointmentReservations.requestedDate,
-          time: appointmentReservations.requestedTime,
-        }).from(appointmentReservations)
-          .where(and(
-            eq(appointmentReservations.patientId, patient.id),
-            eq(appointmentReservations.status, "declined"),
-          ))
-          .orderBy(desc(appointmentReservations.requestedDate), desc(appointmentReservations.requestedTime))
-          .limit(10),
-        db.select({
-          id: appointments.id,
-          date: appointments.apptDate,
-          time: appointments.startTime,
-        }).from(appointments)
-          .where(and(
-            eq(appointments.patientId, patient.id),
-            eq(appointments.status, "cancelled"),
-          ))
-          .orderBy(desc(appointments.apptDate), desc(appointments.startTime))
-          .limit(10),
-        db.select({
-          id: appointments.id,
-          date: appointments.apptDate,
-          time: appointments.startTime,
-          status: appointments.status,
-          cancellationRequestedAt: appointments.cancellationRequestedAt,
-        }).from(appointments)
-          .where(and(
-            eq(appointments.patientId, patient.id),
-            ne(appointments.status, "cancelled"),
-            or(
-              inArray(appointments.status, ["checked-in", "in-progress", "completed"]),
-              lt(appointments.apptDate, today),
-              and(eq(appointments.apptDate, today), lte(appointments.startTime, clinicTime)),
-            ),
-          ))
-          .orderBy(desc(appointments.apptDate), desc(appointments.startTime))
-          .limit(10),
+          .limit(50),
         db.select({
           id: patientNotifications.id,
           title: patientNotifications.title,
@@ -202,7 +242,39 @@ export default async function AccountPage() {
           .orderBy(desc(patientNotifications.createdAt))
           .limit(20),
       ])
-    : [[], [], [], [], [], []];
+    : [[], [], []];
+
+  const nextVisitRows = appointmentRows
+    .filter((visit) =>
+      visit.status === "confirmed" &&
+      (visit.date > today || (visit.date === today && visit.time > clinicTime)),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+    .slice(0, 10);
+
+  const requestRows = reservationRows
+    .filter((request) => request.status === "pending")
+    .slice(0, 10);
+
+  const declinedReservationRows = reservationRows
+    .filter((request) => request.status === "declined")
+    .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time))
+    .slice(0, 10);
+
+  const cancelledVisitRows = appointmentRows
+    .filter((visit) => visit.status === "cancelled")
+    .slice(0, 10);
+
+  const pastVisitRows = appointmentRows
+    .filter((visit) =>
+      visit.status !== "cancelled" &&
+      (visit.status === "checked-in" ||
+        visit.status === "in-progress" ||
+        visit.status === "completed" ||
+        visit.date < today ||
+        (visit.date === today && visit.time <= clinicTime)),
+    )
+    .slice(0, 10);
 
   const rejectedVisits = [
     ...declinedReservationRows.map((visit) => ({ ...visit, kind: "declined" as const })),
@@ -210,8 +282,14 @@ export default async function AccountPage() {
   ]
     .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time))
     .slice(0, 10);
-  const locale = await getPublicLocale();
   const isAr = locale === "ar";
+  const careCutoff = addDays(today, -7);
+  const recentCareVisit = pastVisitRows.find(
+    (visit) =>
+      (visit.status === "completed" || visit.status === "in-progress" || visit.status === "checked-in") &&
+      visit.date >= careCutoff,
+  );
+  const careTips = recentCareVisit ? getPostVisitTips(recentCareVisit.procedure, isAr) : null;
 
   return (
     <>
@@ -262,6 +340,24 @@ export default async function AccountPage() {
               </p>
               <PatientNotificationPreference enabled={patient.portalNotificationsEnabled} />
             </div>
+
+            {careTips && recentCareVisit && (
+              <section className="patient-account-section" aria-labelledby="patient-care-tips-title">
+                <div className="patient-account-section-heading">
+                  <h3 id="patient-care-tips-title">{careTips.heading}</h3>
+                  <span>{formatAppointmentDate(recentCareVisit.date)}</span>
+                </div>
+                <ul className="patient-account-list">
+                  {careTips.tips.map((tip) => (
+                    <li key={tip}>
+                      <div className="patient-notification-copy">
+                        <p>{tip}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <section className="patient-account-section" aria-labelledby="patient-requests-title">
               <div className="patient-account-section-heading">
@@ -370,28 +466,40 @@ export default async function AccountPage() {
                 <span>{pastVisitRows.length} {isAr ? "زيارة" : pastVisitRows.length === 1 ? "visit" : "visits"}</span>
               </div>
               {pastVisitRows.length ? (
-                <table className="patient-account-table">
+                <table className="patient-account-table patient-account-table-past">
                   <thead>
                     <tr>
                       <th scope="col">{isAr ? "تاريخ ووقت الزيارة" : "Visit date & time"}</th>
                       <th scope="col">{isAr ? "الحالة" : "Status"}</th>
+                      <th scope="col" className="patient-account-rebook-cell">{isAr ? "إعادة الحجز" : "Rebook"}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {pastVisitRows.map((visit) => (
-                      <tr key={visit.id}>
-                        <td>
-                          <time dateTime={`${visit.date}T${visit.time}`}>
-                            {formatAppointmentDate(visit.date)} · {fmtTime(visit.time)}
-                          </time>
-                        </td>
-                        <td>
-                          <span className="patient-account-status" data-status={visit.status}>
-                            {appointmentStatus(visit.status, visit.cancellationRequestedAt, isAr)}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {pastVisitRows.map((visit) => {
+                      const rebookParams = new URLSearchParams();
+                      if (visit.procedure) rebookParams.set("reason", visit.procedure);
+                      if (visit.doctorId) rebookParams.set("doctor", visit.doctorId);
+                      const rebookHref = `/contact?${rebookParams.toString()}`;
+                      return (
+                        <tr key={visit.id}>
+                          <td>
+                            <time dateTime={`${visit.date}T${visit.time}`}>
+                              {formatAppointmentDate(visit.date)} · {fmtTime(visit.time)}
+                            </time>
+                          </td>
+                          <td>
+                            <span className="patient-account-status" data-status={visit.status}>
+                              {appointmentStatus(visit.status, visit.cancellationRequestedAt, isAr)}
+                            </span>
+                          </td>
+                          <td className="patient-account-rebook-cell">
+                            <a className="patient-account-rebook-btn" href={rebookHref}>
+                              {isAr ? "احجز مرة أخرى" : "Book again"}
+                            </a>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               ) : <p className="patient-account-empty">{isAr ? "لا توجد زيارات سابقة." : "No past visits."}</p>}

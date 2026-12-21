@@ -371,7 +371,7 @@ export function StaffClient({
               {selectedMonth} · {doctors.length} doctors
             </span>
             <p style={{ margin: "0.35rem 0 0", color: "var(--clinic-muted)", fontSize: "0.78rem" }}>
-              Commission uses non-draft invoice totals by issue month, including unpaid invoices. Recalculate after invoice changes.
+              Commission combines confirmed paid invoices (by issue month) and received insurance reimbursements (by payment month). Recalculate after payment changes.
             </p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
@@ -389,7 +389,7 @@ export function StaffClient({
               disabled={readOnly || calculatingSalaries || loadingSalaries}
               title={readOnly ? "Read-only access" : undefined}
             >
-              {calculatingSalaries ? "Calculating..." : "Calculate & Save Salaries"}
+              {calculatingSalaries ? "Calculating..." : "Calculate Salaries"}
             </button>
           </div>
         </div>
@@ -400,7 +400,7 @@ export function StaffClient({
                 <th scope="col">Doctor</th>
                 <th scope="col" style={{ textAlign: "right" }}>Commission</th>
                 <th scope="col" style={{ textAlign: "right" }}>Completed Appts</th>
-                <th scope="col" style={{ textAlign: "right" }}>Invoice Total</th>
+                <th scope="col" style={{ textAlign: "right" }}>Confirmed Total</th>
                 <th scope="col" style={{ textAlign: "right" }}>Calculated Salary</th>
                 <th scope="col" style={{ textAlign: "right" }}>Last Calculated</th>
               </tr>

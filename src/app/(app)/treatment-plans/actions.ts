@@ -6,6 +6,7 @@ import { getDb, treatmentPlans, patients, staffMembers, treatmentPlanApprovals }
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
 import { str, opt } from "@/lib/form";
+import { generateRefCode, todayISO } from "@/lib/format";
 
 export interface PlanItem {
   tooth?: string;
@@ -66,7 +67,7 @@ export async function createTreatmentPlan(formData: FormData) {
   }
 
   const doctorName = dentist.fullName;
-  const planNo = `TP-${String(Date.now()).slice(-4)}`;
+  const planNo = generateRefCode("TP");
 
   const items: PlanItem[] = [
     {
@@ -87,7 +88,7 @@ export async function createTreatmentPlan(formData: FormData) {
       doctorId: doctorId || null,
       doctorName,
       status: "presented",
-      createdDate: new Date().toISOString().slice(0, 10),
+      createdDate: todayISO(),
       items,
       totalAmount: String(unitPrice),
       paidAmount: "0",

@@ -6,6 +6,7 @@ import { getDb, inventoryItems, inventoryMovements } from "@/db";
 import { logAudit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
 import { isDate, opt, str } from "@/lib/form";
+import { generateRefCode, todayISO } from "@/lib/format";
 
 type TrackedMovementType = "received" | "adjustment" | "consumption" | "expired";
 
@@ -37,9 +38,9 @@ export async function addInventoryItem(formData: FormData) {
   }
   if (supplier && supplier.length > 120) return { ok: false, error: "Supplier must be 120 characters or fewer." };
 
-  const sku = `INV-I-${String(Date.now()).slice(-4)}`;
+  const sku = generateRefCode("INV-I");
   const status = quantity === 0 ? "out-of-stock" : quantity <= minQuantity ? "low" : "in-stock";
-  const lastRestocked = new Date().toISOString().slice(0, 10);
+  const lastRestocked = todayISO();
 
   const db = getDb();
   const created = await db.transaction(async (tx) => {
