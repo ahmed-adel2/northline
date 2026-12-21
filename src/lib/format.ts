@@ -117,6 +117,27 @@ export function clinicDateTimeToDate(
 export const waLink = (phone: string, text?: string) =>
   `https://wa.me/${phone.replace(/\D/g, "")}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 
+/**
+ * Normalize phone numbers so Egyptian numbers drop any country code (+20 / 0020 / 20)
+ * and start directly with `01...`. Non-Egyptian numbers keep digits only.
+ */
+export function normalizeLocalPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("00201") && digits.length >= 13) return `0${digits.slice(4)}`;
+  if (digits.startsWith("201") && digits.length === 12) return `0${digits.slice(2)}`;
+  if (digits.startsWith("2001") && digits.length === 13) return digits.slice(2);
+  if (digits.startsWith("1") && digits.length === 10) return `0${digits}`;
+  return digits;
+}
+
+/** Generate a collision-resistant human-readable reference code (e.g. INV-20261221-A3F9C2). */
+export function generateRefCode(prefix: string): string {
+  const datePart = todayISO().replaceAll("-", "");
+  const rand = crypto.randomUUID().replaceAll("-", "").slice(0, 6).toUpperCase();
+  return `${prefix}-${datePart}-${rand}`;
+}
+
 /** Escape a CSV cell value and neutralise spreadsheet formula injection. */
 export function csvCell(value: string | number | null | undefined): string {
   const text = String(value ?? "");

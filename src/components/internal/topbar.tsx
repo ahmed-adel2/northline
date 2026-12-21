@@ -1,5 +1,6 @@
 import { UserButton } from "@clerk/nextjs";
 import Link from "next/link";
+import { CommandPalette } from "@/components/internal/command-palette";
 
 export function TopBar({ role, dueCount: due, userName }: { role?: string; dueCount: number | null; userName?: string }) {
   const displayName = userName || "Admin";
@@ -22,14 +23,7 @@ export function TopBar({ role, dueCount: due, userName }: { role?: string; dueCo
           </svg>
         </div>
 
-        <form className="search-wrap" action="/patients" role="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input type="search" name="q" placeholder="Search patients by name, phone, or ID…" aria-label="Search patients" />
-          <span className="search-shortcut">⌘K</span>
-        </form>
+        <CommandPalette />
       </div>
 
       <div className="topbar-right">

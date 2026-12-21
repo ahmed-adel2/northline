@@ -9,7 +9,7 @@ import {
   patients,
   staffMembers,
 } from "@/db";
-import { clinicDateKey } from "@/lib/format";
+import { addDays, clinicDateKey, todayISO } from "@/lib/format";
 
 export type AnalyticsRange = "daily" | "weekly" | "monthly" | "yearly" | "all";
 
@@ -44,8 +44,10 @@ export interface AnalyticsData {
     doctorId: string;
     doctorName: string;
     commissionRate: number;
-    invoiceTotal: number;
+    confirmedPaid: number;
+    pendingPayment: number;
     doctorShare: number;
+    pendingShare: number;
   }>;
 }
 
@@ -59,26 +61,21 @@ export function parseAnalyticsRange(value?: string | string[]): AnalyticsRange {
   return "monthly";
 }
 
-function toIsoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-function getStartDateForRange(range: AnalyticsRange, now: Date): Date | null {
-  const d = new Date(now);
-  d.setHours(0, 0, 0, 0);
+function getStartDateForRange(range: AnalyticsRange, todayIso: string): string | null {
   switch (range) {
     case "daily":
-      d.setDate(d.getDate() - 13); // last 14 days
-      return d;
+      return addDays(todayIso, -13); // last 14 days
     case "weekly":
-      d.setDate(d.getDate() - 7 * 11); // last 12 weeks
-      return d;
-    case "monthly":
-      d.setMonth(d.getMonth() - 11, 1); // last 12 months
-      return d;
-    case "yearly":
-      d.setFullYear(d.getFullYear() - 4, 0, 1); // last 5 years
-      return d;
+      return addDays(todayIso, -7 * 11); // last 12 weeks
+    case "monthly": {
+      const [year, month] = todayIso.split("-").map(Number);
+      const d = new Date(Date.UTC(year, month - 1 - 11, 1));
+      return d.toISOString().slice(0, 10); // last 12 months
+    }
+    case "yearly": {
+      const year = Number(todayIso.slice(0, 4));
+      return `${year - 4}-01-01`; // last 5 years
+    }
     case "all":
       return null;
   }
@@ -100,58 +97,56 @@ function getPeriodLabel(range: AnalyticsRange): string {
 }
 
 function getBucketKeyAndLabel(dateStr: string, range: AnalyticsRange): { key: string; label: string } {
-  const d = new Date(`${dateStr}T00:00:00`);
+  const d = new Date(`${dateStr}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) {
     return { key: dateStr, label: dateStr };
   }
 
   if (range === "daily") {
     const key = dateStr;
-    const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
     return { key, label };
   }
 
   if (range === "weekly") {
-    // Monday-based week start
-    const day = d.getDay();
+    // Monday-based week start in UTC to avoid local-TZ off-by-one shifts
+    const day = d.getUTCDay();
     const diff = (day + 6) % 7;
     const weekStart = new Date(d);
-    weekStart.setDate(d.getDate() - diff);
-    const key = toIsoDate(weekStart);
-    const label = weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    weekStart.setUTCDate(d.getUTCDate() - diff);
+    const key = weekStart.toISOString().slice(0, 10);
+    const label = weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
     return { key, label: `Wk ${label}` };
   }
 
   if (range === "monthly" || range === "all") {
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    const label = d.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    const label = d.toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" });
     return { key, label };
   }
 
   // yearly
-  const key = String(d.getFullYear());
+  const key = String(d.getUTCFullYear());
   return { key, label: key };
 }
 
 export async function getAnalyticsData(range: AnalyticsRange): Promise<AnalyticsData> {
   const db = getDb();
-  const now = new Date();
-  const startDate = getStartDateForRange(range, now);
-  const startIso = startDate ? toIsoDate(startDate) : null;
+  const startIso = getStartDateForRange(range, todayISO());
 
   const invoiceFilter = and(
     startIso ? gte(invoices.issueDate, startIso) : undefined,
     notInArray(invoices.status, ["draft", "voided"]),
   );
   const claimFilter = and(
-    inArray(insuranceClaims.status, ["approved", "partial"]),
+    inArray(insuranceClaims.status, ["approved", "partial", "paid"]),
     startIso ? gte(insuranceClaims.approvedAt, new Date(`${startIso}T00:00:00.000Z`)) : undefined,
   );
   const reimbursementFilter = startIso ? gte(insuranceReimbursements.paidDate, startIso) : undefined;
   const expenseFilter = startIso ? gte(expenses.expenseDate, startIso) : undefined;
   const appointmentFilter = startIso ? gte(appointments.apptDate, startIso) : undefined;
 
-  const [invoiceRows, claimRows, reimbursementRows, expenseRows] = await Promise.all([
+  const [invoiceRows, claimRows, reimbursementRows, expenseRows, doctorClaimRows, allReimbursementRows] = await Promise.all([
     db.select({
       issueDate: invoices.issueDate,
       total: invoices.total,
@@ -175,6 +170,25 @@ export async function getAnalyticsData(range: AnalyticsRange): Promise<Analytics
       expenseDate: expenses.expenseDate,
       amount: expenses.amount,
     }).from(expenses).where(expenseFilter),
+    db.select({
+      id: insuranceClaims.id,
+      doctorId: insuranceClaims.doctorId,
+      doctorName: staffMembers.fullName,
+      commissionRate: staffMembers.commissionRate,
+      amount: insuranceClaims.amount,
+      approvedAmount: insuranceClaims.approvedAmount,
+      status: insuranceClaims.status,
+      submittedDate: insuranceClaims.submittedDate,
+    }).from(insuranceClaims)
+      .innerJoin(staffMembers, eq(insuranceClaims.doctorId, staffMembers.id))
+      .where(and(
+        notInArray(insuranceClaims.status, ["draft", "rejected"]),
+        startIso ? gte(insuranceClaims.submittedDate, startIso) : undefined,
+      )),
+    db.select({
+      claimId: insuranceReimbursements.claimId,
+      amount: insuranceReimbursements.amount,
+    }).from(insuranceReimbursements),
   ]);
   const [appointmentRows, patientRows] = await Promise.all([
     db.select({
@@ -244,26 +258,58 @@ export async function getAnalyticsData(range: AnalyticsRange): Promise<Analytics
     doctorId: string;
     doctorName: string;
     commissionRate: number;
-    invoiceTotal: number;
+    confirmedPaid: number;
+    pendingPayment: number;
   }>();
   for (const invoice of invoiceRows) {
     if (!invoice.doctorId || !invoice.doctorName) continue;
+    const total = Math.max(0, Number(invoice.total ?? 0));
+    const paid = Math.min(total, Math.max(0, Number(invoice.paid ?? 0)));
+    const pending = Math.max(0, total - paid);
     const current = doctorShareMap.get(invoice.doctorId) ?? {
       doctorId: invoice.doctorId,
       doctorName: invoice.doctorName,
       commissionRate: Number(invoice.commissionRate ?? 0),
-      invoiceTotal: 0,
+      confirmedPaid: 0,
+      pendingPayment: 0,
     };
-    current.invoiceTotal += Number(invoice.total ?? 0);
+    current.confirmedPaid += paid;
+    current.pendingPayment += pending;
     doctorShareMap.set(invoice.doctorId, current);
+  }
+  const reimbursedByClaimId = new Map<string, number>();
+  for (const row of allReimbursementRows) {
+    reimbursedByClaimId.set(row.claimId, (reimbursedByClaimId.get(row.claimId) ?? 0) + Number(row.amount ?? 0));
+  }
+  for (const claim of doctorClaimRows) {
+    if (!claim.doctorId) continue;
+    const claimed = Math.max(0, Number(claim.amount ?? 0));
+    const approved = claim.approvedAmount !== null ? Math.max(0, Number(claim.approvedAmount)) : claimed;
+    const received = Math.max(0, reimbursedByClaimId.get(claim.id) ?? 0);
+    const pending =
+      claim.status === "approved" || claim.status === "partial" || claim.status === "paid"
+        ? Math.max(0, approved - received)
+        : claimed;
+    const current = doctorShareMap.get(claim.doctorId) ?? {
+      doctorId: claim.doctorId,
+      doctorName: claim.doctorName,
+      commissionRate: Number(claim.commissionRate ?? 0),
+      confirmedPaid: 0,
+      pendingPayment: 0,
+    };
+    current.confirmedPaid += received;
+    current.pendingPayment += pending;
+    doctorShareMap.set(claim.doctorId, current);
   }
   const doctorShares = Array.from(doctorShareMap.values())
     .map((doctor) => ({
       ...doctor,
-      invoiceTotal: Number(doctor.invoiceTotal.toFixed(2)),
-      doctorShare: Number(((doctor.invoiceTotal * doctor.commissionRate) / 100).toFixed(2)),
+      confirmedPaid: Number(doctor.confirmedPaid.toFixed(2)),
+      pendingPayment: Number(doctor.pendingPayment.toFixed(2)),
+      doctorShare: Number(((doctor.confirmedPaid * doctor.commissionRate) / 100).toFixed(2)),
+      pendingShare: Number(((doctor.pendingPayment * doctor.commissionRate) / 100).toFixed(2)),
     }))
-    .sort((a, b) => b.doctorShare - a.doctorShare);
+    .sort((a, b) => b.doctorShare - a.doctorShare || b.pendingShare - a.pendingShare);
 
   const active = patientRows.filter((p) => p.status === "active").length;
   const overdue = patientRows.filter((p) => p.status === "overdue").length;

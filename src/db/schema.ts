@@ -283,6 +283,7 @@ export const insuranceClaims = pgTable("insurance_claims", {
     invoiceId: text("invoice_id"),
     patientId: uuid("patient_id").references(() => patients.id),
     patientName: text("patient_name").notNull(),
+    doctorId: uuid("doctor_id").references(() => staffMembers.id),
     insurance: text("insurance").notNull(),
     memberId: text("member_id"),
     submittedDate: date("submitted_date"),

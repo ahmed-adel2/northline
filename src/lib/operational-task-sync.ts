@@ -136,7 +136,7 @@ export async function syncOperationalTasks() {
           if (claim.status === "rejected") {
             return `${claimLabel} was rejected${claim.rejectionReason ? `: ${claim.rejectionReason}` : "."}`;
           }
-          if (claim.status === "approved" || claim.status === "partial") {
+          if (claim.status === "approved" || claim.status === "partial" || claim.status === "paid") {
             const approved = Number(claim.approvedAmount ?? claim.amount);
             const remaining = Math.max(0, approved - (reimbursedByClaim.get(claim.id) ?? 0));
             return remaining > 0
