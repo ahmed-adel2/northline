@@ -19,7 +19,6 @@ export async function createInvoice(formData: FormData) {
   const subtotal = Number(subtotalRaw);
   const vatSelection = formData.get("includeVat");
   const dueDate = str(formData, "dueDate");
-  const insurance = opt(formData, "insurance");
   const notes = opt(formData, "notes");
 
   if (!subtotalRaw || !Number.isFinite(subtotal) || subtotal <= 0 || subtotal > 1000000000) {
@@ -73,7 +72,6 @@ export async function createInvoice(formData: FormData) {
       total: String(total),
       paid: "0",
       balance: String(total),
-      insurance,
       notes,
     })
     .returning();
@@ -146,8 +144,6 @@ export async function updateInvoice(invoiceId: string, formData: FormData) {
   const discount = Number(str(formData, "discount"));
   const tax = Number(str(formData, "tax"));
   const status = str(formData, "status");
-  const insurance = opt(formData, "insurance");
-  const insuranceClaim = opt(formData, "insuranceClaim");
   const notes = opt(formData, "notes");
   const statuses = ["draft", "issued", "partial", "paid", "overdue"];
   if (!invoiceNo || !issueDate || !dueDate) return { ok: false, error: "Invoice number and both dates are required." };
@@ -194,8 +190,6 @@ export async function updateInvoice(invoiceId: string, formData: FormData) {
     total: String(total),
     balance: String(balance),
     status: resolvedStatus,
-    insurance,
-    insuranceClaim,
     notes,
     updatedAt: new Date(),
   }).where(eq(invoices.id, invoiceId)).returning();

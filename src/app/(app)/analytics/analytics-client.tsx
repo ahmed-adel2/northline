@@ -37,8 +37,6 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
     });
   };
 
-  const patientTotal = Math.max(1, data.patientStats.total);
-
   return (
     <div className={`analytics-wrap${isPending ? " analytics-loading" : ""}`}>
       {/* ── Page Header ───────────────────────────────────── */}
@@ -130,9 +128,6 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           </div>
         ))}
       </div>
-      <p className="page-header-sub">
-        Recorded expenses: EGP {formatCurrency(data.totalExpenses)} · Net recorded cash after expenses: EGP {formatCurrency(data.netCashAfterExpenses)}. Patient payment totals are grouped by invoice issue date; insurer reimbursements and expenses use their recorded dates. Approval dates not recorded on older claims appear separately in All History.
-      </p>
 
       {/* ── Charts Grid ───────────────────────────────────── */}
       <div className="dashboard-grid dashboard-grid-3 analytics-grid">
@@ -223,27 +218,47 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           </div>
         </section>
 
-        {/* Patient stats + top procedures */}
+        {/* Appointment status breakdown + top procedures */}
         <section className="card">
           <div className="card-header">
-            <h2>Patient breakdown</h2>
+            <h2>Appointment status</h2>
           </div>
           <div style={{ padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
             {[
               {
-                label: "Active",
-                count: data.patientStats.active,
+                label: "Scheduled",
+                count: data.appointmentStats.scheduled,
+                color: "var(--clinic-muted)",
+              },
+              {
+                label: "Confirmed",
+                count: data.appointmentStats.confirmed,
+                color: "var(--clinic-teal)",
+              },
+              {
+                label: "Checked-in",
+                count: data.appointmentStats.checkedIn,
+                color: "var(--clinic-teal)",
+              },
+              {
+                label: "In progress",
+                count: data.appointmentStats.inProgress,
+                color: "var(--clinic-teal)",
+              },
+              {
+                label: "Completed",
+                count: data.appointmentStats.completed,
                 color: "var(--clinic-success)",
               },
               {
-                label: "Overdue",
-                count: data.patientStats.overdue,
+                label: "No-show",
+                count: data.appointmentStats.noShow,
                 color: "var(--clinic-warning)",
               },
               {
-                label: "Inactive",
-                count: data.patientStats.inactive,
-                color: "var(--clinic-muted)",
+                label: "Cancelled",
+                count: data.appointmentStats.cancelled,
+                color: "var(--clinic-danger)",
               },
             ].map((seg) => (
               <div key={seg.label}>
@@ -259,14 +274,14 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
                     {seg.label}
                   </span>
                   <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
-                    {seg.count} / {data.patientStats.total}
+                    {seg.count} / {data.appointmentStats.total}
                   </span>
                 </div>
                 <div className="progress-track">
                   <div
                     className="progress-fill"
                     style={{
-                      width: `${(seg.count / patientTotal) * 100}%`,
+                      width: data.appointmentStats.total === 0 ? 0 : (seg.count / data.appointmentStats.total) * 100,
                       background: seg.color,
                     }}
                   />
@@ -292,11 +307,11 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
                   letterSpacing: "0.04em",
                 }}
               >
-                Top procedures (completed)
+                Top procedures by revenue
               </h3>
               {data.topProcedures.length === 0 ? (
                 <p style={{ color: "var(--clinic-muted)", fontSize: "0.82rem" }}>
-                  No completed appointments in {data.periodLabel.toLowerCase()}.
+                  No appointments in {data.periodLabel.toLowerCase()}.
                 </p>
               ) : (
                 data.topProcedures.map((item) => (
@@ -319,9 +334,11 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
                         maxWidth: "75%",
                       }}
                     >
-                      {item.procedure}
+                      {item.procedure} ({item.count})
                     </span>
-                    <span className="badge badge-active">{item.count}</span>
+                    <span className="badge badge-active">
+                      EGP {formatCurrency(item.revenue)}
+                    </span>
                   </div>
                 ))
               )}

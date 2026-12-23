@@ -171,7 +171,7 @@ export function QrClient({
           </div>
           <h1>QR Access &amp; Check-in</h1>
           <p className="page-header-sub">
-            Generate clinic reception kiosks, track Clerk patient arrivals, and manage self-check-in passes
+            Generate clinic reception, track patient arrivals, and manage self-check-in passes
           </p>
         </div>
       </div>
@@ -194,7 +194,7 @@ export function QrClient({
             <span className="qr-label">/checkin</span>
           </div>
           <div className="qr-clinic-info" style={{ flex: 1, minWidth: "260px" }}>
-            <h3>Northline Dental Clinic — Main Branch Kiosk</h3>
+            <h3>Northline Dental Clinic — Main Branch</h3>
             <p>
               Patients scan this code at reception to sign in or sign up with Clerk and register their arrival automatically.
             </p>

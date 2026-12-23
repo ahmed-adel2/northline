@@ -160,7 +160,7 @@ export function InvoicesClient({
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState("");
-  const [editValues, setEditValues] = useState({ patientId: "", doctorId: "", invoiceNo: "", issueDate: "", dueDate: "", subtotal: "", discount: "", tax: "", status: "issued", insurance: "", insuranceClaim: "", notes: "" });
+  const [editValues, setEditValues] = useState({ patientId: "", doctorId: "", invoiceNo: "", issueDate: "", dueDate: "", subtotal: "", discount: "", tax: "", status: "issued", notes: "" });
 
   // New invoice form state
   const [newPatientId, setNewPatientId] = useState(patients[0]?.id || "");
@@ -168,7 +168,6 @@ export function InvoicesClient({
   const [newSubtotal, setNewSubtotal] = useState("500");
   const [newIncludeVat, setNewIncludeVat] = useState(true);
   const [newDueDate, setNewDueDate] = useState("2026-12-15");
-  const [newInsurance, setNewInsurance] = useState("");
   const [newNotes, setNewNotes] = useState("");
   const [createError, setCreateError] = useState("");
   const newSubtotalAmount = Number(newSubtotal) || 0;
@@ -187,8 +186,7 @@ export function InvoicesClient({
       .filter((inv) => {
         const matchSearch =
           inv.patientName.toLowerCase().includes(search.toLowerCase()) ||
-          inv.invoiceNo.toLowerCase().includes(search.toLowerCase()) ||
-          (inv.insurance && inv.insurance.toLowerCase().includes(search.toLowerCase()));
+          inv.invoiceNo.toLowerCase().includes(search.toLowerCase());
         const matchStatus =
           statusFilter === "All" ||
           inv.status.toLowerCase() === statusFilter.toLowerCase();
@@ -266,7 +264,6 @@ export function InvoicesClient({
       "Treating Doctor",
       "Issue Date",
       "Due Date",
-      "Insurance",
       "Subtotal",
       "Tax",
       "Total",
@@ -280,7 +277,6 @@ export function InvoicesClient({
       doctors.find((doctor) => doctor.id === inv.doctorId)?.name || "",
       inv.issueDate,
       inv.dueDate,
-      inv.insurance || "",
       inv.subtotal,
       inv.tax,
       inv.total,
@@ -306,7 +302,6 @@ export function InvoicesClient({
     fd.append("subtotal", newSubtotal);
     fd.append("includeVat", String(newIncludeVat));
     fd.append("dueDate", newDueDate);
-    fd.append("insurance", newInsurance);
     fd.append("notes", newNotes);
 
     try {
@@ -354,7 +349,7 @@ export function InvoicesClient({
   const openEditInvoice = (invoice: Invoice) => {
     setEditingInvoice(invoice);
     setEditError("");
-    setEditValues({ patientId: invoice.patientId ?? "", doctorId: invoice.doctorId ?? "", invoiceNo: invoice.invoiceNo, issueDate: invoice.issueDate, dueDate: invoice.dueDate, subtotal: invoice.subtotal, discount: invoice.discount, tax: invoice.tax, status: invoice.status, insurance: invoice.insurance ?? "", insuranceClaim: invoice.insuranceClaim ?? "", notes: invoice.notes ?? "" });
+    setEditValues({ patientId: invoice.patientId ?? "", doctorId: invoice.doctorId ?? "", invoiceNo: invoice.invoiceNo, issueDate: invoice.issueDate, dueDate: invoice.dueDate, subtotal: invoice.subtotal, discount: invoice.discount, tax: invoice.tax, status: invoice.status, notes: invoice.notes ?? "" });
   };
 
   const handleUpdateInvoice = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -416,7 +411,7 @@ export function InvoicesClient({
           </div>
           <h1>Invoices &amp; Payments</h1>
           <p className="page-header-sub">
-            Patient billing, collections, payment plans, and insurance claims, with optional VAT
+            Patient billing and collections, with optional VAT
           </p>
         </div>
         <div className="header-actions">
@@ -448,7 +443,7 @@ export function InvoicesClient({
       <div className="filter-bar">
         <input
           type="text"
-          placeholder="Search by invoice #, patient, or insurer..."
+          placeholder="Search by invoice # or patient..."
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -512,7 +507,6 @@ export function InvoicesClient({
               <th>Treating doctor</th>
               <th>Issue date</th>
               <th>Due date</th>
-              <th>Insurance</th>
               <th>Invoice total</th>
               <th>Paid</th>
               <th>Balance</th>
@@ -528,13 +522,6 @@ export function InvoicesClient({
                 <td data-label="Treating doctor">{doctors.find((doctor) => doctor.id === inv.doctorId)?.name ?? "—"}</td>
                 <td data-label="Issue date">{formatDate(inv.issueDate)}</td>
                 <td data-label="Due date">{formatDate(inv.dueDate)}</td>
-                <td data-label="Insurance">
-                  {inv.insurance ? (
-                    <span className="insurance-pill">{inv.insurance}</span>
-                  ) : (
-                    <span style={{ color: "var(--clinic-muted)" }}>—</span>
-                  )}
-                </td>
                 <td data-label="Invoice total" style={{ fontFamily: "var(--font-geist-mono)", fontWeight: 600 }}>EGP {formatCurrency(parseFloat(inv.total) || 0)}</td>
                 <td data-label="Paid" style={{ fontFamily: "var(--font-geist-mono)", color: "var(--clinic-teal)", fontWeight: 600 }}>
                   EGP {formatCurrency(parseFloat(inv.paid) || 0)}
@@ -698,19 +685,6 @@ export function InvoicesClient({
                   </button>
                 </div>
 
-                <div className="modal-field">
-                  <label>
-                    Insurance Provider
-                    <span className="modal-field-hint">Optional third-party payer</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. AXA Egypt, Bupa, GlobeMed, MetLife"
-                    value={newInsurance}
-                    onChange={(e) => setNewInsurance(e.target.value)}
-                    className="modal-input"
-                  />
-                </div>
 
                 <div className="modal-field">
                   <label>
@@ -794,7 +768,6 @@ export function InvoicesClient({
                     <option>Credit / Debit Card</option>
                     <option>Bank Transfer</option>
                     <option>InstaPay</option>
-                    <option>Insurance Direct Pay</option>
                   </select>
                 </div>
               </div>
@@ -844,10 +817,6 @@ export function InvoicesClient({
                   <div className="modal-field"><label htmlFor="edit-tax">Tax (EGP)</label><input id="edit-tax" name="tax" type="number" min="0" step="0.01" required className="modal-input" value={editValues.tax} onChange={(e) => setEditValues({ ...editValues, tax: e.target.value })} /></div>
                 </div>
                 <div className="modal-info-banner"><span>Total after discount and tax: <strong>EGP {formatCurrency(Math.max(0, (Number(editValues.subtotal) || 0) - (Number(editValues.discount) || 0) + (Number(editValues.tax) || 0)))}</strong></span></div>
-                <div className="modal-grid-2">
-                  <div className="modal-field"><label htmlFor="edit-insurance">Insurance provider</label><input id="edit-insurance" name="insurance" className="modal-input" value={editValues.insurance} onChange={(e) => setEditValues({ ...editValues, insurance: e.target.value })} /></div>
-                  <div className="modal-field"><label htmlFor="edit-insurance-claim">Insurance claim reference</label><input id="edit-insurance-claim" name="insuranceClaim" className="modal-input" value={editValues.insuranceClaim} onChange={(e) => setEditValues({ ...editValues, insuranceClaim: e.target.value })} /></div>
-                </div>
                 <div className="modal-field"><label htmlFor="edit-invoice-notes">Invoice notes and payment terms</label><textarea id="edit-invoice-notes" name="notes" rows={3} className="modal-textarea" value={editValues.notes} onChange={(e) => setEditValues({ ...editValues, notes: e.target.value })} /></div>
                 {editError && <p role="alert" style={{ color: "var(--clinic-danger, #b42318)", margin: 0 }}>{editError}</p>}
               </div>
@@ -871,7 +840,6 @@ export function InvoicesClient({
             <div><h2>Invoice dates</h2><p>Issued: {formatDate(printingInvoice.issueDate)}</p><p>Due: {formatDate(printingInvoice.dueDate)}</p></div>
           </section>
           <section className="invoice-print-grid">
-            <div><h2>Insurance</h2><p>{printingInvoice.insurance || "No insurance provider"}</p>{printingInvoice.insuranceClaim && <p>Claim reference: {printingInvoice.insuranceClaim}</p>}</div>
             <div><h2>Payment</h2><p>Method: {printingInvoice.paymentMethod || "—"}</p><p>Paid: EGP {formatCurrency(Number(printingInvoice.paid) || 0)}</p></div>
           </section>
           <table className="invoice-print-totals"><tbody>

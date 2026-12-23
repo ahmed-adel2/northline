@@ -19,7 +19,7 @@ export default async function LabsPage() {
     db
       .select({ id: staffMembers.id, name: staffMembers.fullName })
       .from(staffMembers)
-      .where(eq(staffMembers.active, true)),
+      .where(eq(staffMembers.role, "dentist")),
   ]);
 
   return (
