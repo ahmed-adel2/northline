@@ -6,7 +6,6 @@ import {
   insuranceClaims,
   insuranceReimbursements,
   invoices,
-  patients,
   staffMembers,
 } from "@/db";
 import { addDays, clinicDateKey, todayISO } from "@/lib/format";
@@ -33,13 +32,17 @@ export interface AnalyticsData {
   totalReimbursed: number;
   totalExpenses: number;
   netCashAfterExpenses: number;
-  patientStats: {
+  appointmentStats: {
     total: number;
-    active: number;
-    overdue: number;
-    inactive: number;
+    scheduled: number;
+    confirmed: number;
+    checkedIn: number;
+    inProgress: number;
+    completed: number;
+    noShow: number;
+    cancelled: number;
   };
-  topProcedures: Array<{ procedure: string; count: number }>;
+  topProcedures: Array<{ procedure: string; count: number; revenue: number }>;
   doctorShares: Array<{
     doctorId: string;
     doctorName: string;
@@ -190,12 +193,12 @@ export async function getAnalyticsData(range: AnalyticsRange): Promise<Analytics
       amount: insuranceReimbursements.amount,
     }).from(insuranceReimbursements),
   ]);
-  const [appointmentRows, patientRows] = await Promise.all([
+  const [appointmentRows] = await Promise.all([
     db.select({
       procedure: appointments.procedure,
       status: appointments.status,
+      amount: appointments.amount,
     }).from(appointments).where(appointmentFilter),
-    db.select({ status: patients.status }).from(patients),
   ]);
 
   const bucketMap = new Map<string, AnalyticsBucket>();
@@ -242,17 +245,6 @@ export async function getAnalyticsData(range: AnalyticsRange): Promise<Analytics
   const totalReimbursed = buckets.reduce((s, b) => s + b.reimbursed, 0);
   const totalExpenses = buckets.reduce((s, b) => s + b.expenses, 0);
   const netCashAfterExpenses = totalPatientPaid + totalReimbursed - totalExpenses;
-
-  const procedureCounts: Record<string, number> = {};
-  for (const appt of appointmentRows) {
-    if (appt.status === "completed") {
-      procedureCounts[appt.procedure] = (procedureCounts[appt.procedure] ?? 0) + 1;
-    }
-  }
-  const topProcedures = Object.entries(procedureCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([procedure, count]) => ({ procedure, count }));
 
   const doctorShareMap = new Map<string, {
     doctorId: string;
@@ -311,9 +303,25 @@ export async function getAnalyticsData(range: AnalyticsRange): Promise<Analytics
     }))
     .sort((a, b) => b.doctorShare - a.doctorShare || b.pendingShare - a.pendingShare);
 
-  const active = patientRows.filter((p) => p.status === "active").length;
-  const overdue = patientRows.filter((p) => p.status === "overdue").length;
-  const inactive = patientRows.filter((p) => p.status === "inactive").length;
+  const scheduled = appointmentRows.filter((a) => a.status === "scheduled").length;
+  const confirmed = appointmentRows.filter((a) => a.status === "confirmed").length;
+  const checkedIn = appointmentRows.filter((a) => a.status === "checked-in").length;
+  const inProgress = appointmentRows.filter((a) => a.status === "in-progress").length;
+  const completed = appointmentRows.filter((a) => a.status === "completed").length;
+  const noShow = appointmentRows.filter((a) => a.status === "no-show").length;
+  const cancelled = appointmentRows.filter((a) => a.status === "cancelled").length;
+
+  const procedureRevenue: Record<string, { count: number; revenue: number }> = {};
+  for (const appt of appointmentRows) {
+    const cur = procedureRevenue[appt.procedure] ?? { count: 0, revenue: 0 };
+    cur.count += 1;
+    cur.revenue += Number(appt.amount ?? 0);
+    procedureRevenue[appt.procedure] = cur;
+  }
+  const topProcedures = Object.entries(procedureRevenue)
+    .sort((a, b) => b[1].revenue - a[1].revenue)
+    .slice(0, 5)
+    .map(([procedure, { count, revenue }]) => ({ procedure, count, revenue }));
 
   return {
     range,
@@ -325,11 +333,15 @@ export async function getAnalyticsData(range: AnalyticsRange): Promise<Analytics
     totalReimbursed,
     totalExpenses,
     netCashAfterExpenses,
-    patientStats: {
-      total: patientRows.length,
-      active,
-      overdue,
-      inactive,
+    appointmentStats: {
+      total: appointmentRows.length,
+      scheduled,
+      confirmed,
+      checkedIn,
+      inProgress,
+      completed,
+      noShow,
+      cancelled,
     },
     topProcedures,
     doctorShares,
